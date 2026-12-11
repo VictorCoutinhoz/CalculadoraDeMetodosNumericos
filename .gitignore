@@ -13,12 +13,6 @@ ENV/
 __pycache__/
 *.py[cod]
 
-# Inicializadores dos pacotes
-__init__.py
-
-# Exercicios salvos pela calculadora (ficam so no computador de quem usa)
-meus_exercicios.json
-
 # Arquivos temporarios e logs
 /tmp/
 /.tmp/
@@ -39,6 +33,26 @@ htmlcov/
 build/
 dist/
 *.egg-info/
+/outputs/
+/runtime/
+/Metodos Numericos/
+Metodos-Numericos-Windows-x64.zip
+python-*-embed-amd64.zip
+
+# Bancos SQLite locais e arquivos auxiliares
+meus_exercicios.json
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite*-journal
+*.sqlite*-shm
+*.sqlite*-wal
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Exportacoes geradas pela calculadora
+metodos-numericos-*.tex
 
 # Configuracoes pessoais dos editores
 .vscode/
@@ -48,3 +62,9 @@ dist/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+.docs
+docs/
+
+.tests
+tests/

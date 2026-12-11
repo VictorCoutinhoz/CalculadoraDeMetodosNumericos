@@ -1,5 +1,40 @@
 "use strict";
 
+const apiSessionKey = "metodos-sessao";
+let apiSession = "";
+try {
+  apiSession = sessionStorage.getItem(apiSessionKey) || "";
+} catch {
+  // A sessão permanece disponível na página quando o armazenamento está bloqueado.
+}
+
+function readApiSession() {
+  const token = new URLSearchParams(location.hash.slice(1)).get("sessao");
+  if (token === null) return;
+  history.replaceState(history.state, "", location.pathname + location.search);
+  if (!/^[A-Za-z0-9_-]+$/.test(token)) return;
+  apiSession = token;
+  try {
+    sessionStorage.setItem(apiSessionKey, token);
+  } catch {
+    // A sessão em memória já atende esta página.
+  }
+  document.dispatchEvent(new Event("sessao-api"));
+}
+
+readApiSession();
+window.addEventListener("hashchange", readApiSession);
+
+async function fetchApi(path, options) {
+  if (!apiSession) throw new Error("Abra o endereço completo exibido no terminal para iniciar a sessão.");
+  const headers = new Headers(options?.headers);
+  headers.set("Authorization", `Bearer ${apiSession}`);
+  const response = await fetch(path, {...options, headers, mode: "same-origin", redirect: "error"});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.erro || "Não foi possível concluir a solicitação.");
+  return result;
+}
+
 const $ = id => document.getElementById(id);
 const form = $("formulario");
 
@@ -25,37 +60,38 @@ const methodRules = {
   adams: ["wᵢ₊₁ = wᵢ + h", "55fᵢ − 59fᵢ₋₁ + 37fᵢ₋₂ − 9fᵢ₋₃", "24"],
 };
 
-const adamsPreviewFields = ["funcao", "exata", "alfa", "iniciais", "a", "h", "inicio"];
-const radioFields = ["criterio", "inicio"];
-const startHelp = {
-  rk4: "w₁, w₂ e w₃ vêm de três passos de Runge-Kutta de 4ª ordem, a partir de w₀.",
-  exata: "w₁ = y(a + h), w₂ = y(a + 2h) e w₃ = y(a + 3h), pela solução exata acima.",
-  informar: "Separe por ponto e vírgula, como no material.",
+const exactSolutionFields = ["funcao", "formato_funcao", "a", "b", "alfa"];
+const adamsPreviewFields = [...exactSolutionFields, "h", "inicio", "iniciais", "exata"];
+const adamsStartLabels = {
+  rk4: "Runge-Kutta de 4ª ordem",
+  exata: "Solução exata",
+  informar: "Valores informados",
 };
-const startLabels = {rk4: "Runge-Kutta 4", exata: "Solução exata", informar: "Informados"};
 const exerciseDefaults = {
   funcao: "",
+  formato_funcao: "padrao",
   a: "",
   b: "",
   p0: "",
   alfa: "",
   h: "",
-  exata: "",
   inicio: "rk4",
   iniciais: "",
   criterio: "iteracoes",
   iteracoes: "3",
   tolerancia: "10^-2",
   limite: "1000",
+  exata: "",
 };
 
-// catalog: exercícios das notas (web/exercicios.json). saved: os salvos em meus_exercicios.json.
-let catalog = {}, saved = [], examples = [], lastResult = null, version = 0;
+let lastResult = null, version = 0;
+let resolvedExport = null;
+let currentExercise = null;
 let originalExerciseInputs = null;
-let activeExercise = null;
-let resumeSaveDetails = false;
+let initialFormInputs = null;
 let derivativeRequest = null;
 let adamsPreviewRequest = null;
+let adamsPreviewTimer = null;
 let functionPreviewRequest = null;
 let functionPreviewTimer = null;
 let calculating = false;
@@ -65,6 +101,7 @@ let sequenceIndex = 0;
 let boardLines = [];
 let writtenLines = 0;
 let sequenceTimer = null;
+let sequenceObserver = null;
 
 function group(id, visible) {
   $(id).hidden = !visible;
@@ -85,12 +122,13 @@ function visibility() {
   group("tolerancia-fields", root && !fixed);
   group("edo-fields", !root);
   group("adams-fields", method === "adams");
-  const start = form.elements.inicio.value;
-  group("iniciais-field", method === "adams" && start === "informar");
-  $("iniciais").required = !$("iniciais").disabled;
-  $("exata").required = method === "adams" && start === "exata";
-  $("inicio-help").textContent = startHelp[start] + " São necessários pelo menos 4 passos.";
-  for (const id of ["p0", "alfa", "h", "tolerancia", "limite"])
+  group("iniciais-field", method === "adams" && $("inicio").value === "informar");
+  group("exata-fields", !root);
+  const useExactStart = method === "adams" && $("inicio").value === "exata";
+  $("exata").required = useExactStart;
+  $("exata-requisito").textContent = useExactStart ? "(obrigatória para a inicialização)" : "(opcional)";
+  if (useExactStart) $("exata-fields").open = true;
+  for (const id of ["p0", "alfa", "h", "iniciais", "tolerancia", "limite"])
     $(id).required = !$(id).disabled;
 
   $("funcao-label").textContent = system
@@ -99,15 +137,22 @@ function visibility() {
       ? "Função f(x)"
       : "Função f(t, y)";
   $("funcao").rows = system ? 3 : 2;
-  $("funcao").placeholder = system
+  const latex = $("formato_funcao").value === "latex";
+  $("funcao").placeholder = latex
+    ? system ? "y_2\n-y_1" : root ? "\\sqrt{x}-\\cos(x)" : "y-t^{2}+1"
+    : system
     ? "y2\n-y1"
     : root
       ? "sqrt(x) - cos(x)"
       : "y - t^2 + 1";
 
   const functionHelp = $("function-help");
-  functionHelp.hidden = root;
-  if (!root) {
+  functionHelp.hidden = root && !latex;
+  if (latex) {
+    functionHelp.textContent = system
+      ? "Escreva uma expressão por linha, com t, y_1, y_2…"
+      : "Use comandos como \\sqrt{x}, \\frac{1}{2} e x^{2}.";
+  } else if (!root) {
     functionHelp.textContent = system
       ? "Linha 1: y1′; linha 2: y2′; e assim por diante. Use t, y1, y2…"
       : "Cole só a expressão. Use t para o tempo e y para a solução.";
@@ -129,9 +174,9 @@ function invalidate() {
   version += 1;
   stopSequence();
   lastResult = null;
+  $("exportar-anterior").hidden = !resolvedExport;
   $("calculo-sequencia").hidden = true;
   $("resultado").hidden = true;
-  $("ver-resultado").hidden = true;
   $("bissecao-visual").hidden = true;
   $("error-box").hidden = true;
   setCalculationStatus("idle", "Aguardando cálculo");
@@ -155,90 +200,73 @@ function resetDerivative() {
 }
 
 function fill(data) {
-  // Exercícios antigos só tinham iniciais: valores escritos valem como "Informar".
-  if (data.inicio === undefined && data.iniciais) data = {...data, inicio: "informar"};
-  if (data.criterio === undefined && data.tolerancia && !data.iteracoes) data = {...data, criterio: "tolerancia"};
   for (const [key, defaultValue] of Object.entries(exerciseDefaults)) {
-    const value = data[key] ?? defaultValue;
-    if (radioFields.includes(key)) {
-      form.querySelectorAll(`[name="${key}"]`).forEach(radio => {
+    const input = key === "inicio" && !Object.hasOwn(adamsStartLabels, data.inicio)
+      ? String(data.iniciais ?? "").trim() ? "informar" : defaultValue
+      : data[key] ?? defaultValue;
+    const value = Array.isArray(input) ? input.join("\n") : input;
+    if (key === "criterio") {
+      form.querySelectorAll('[name="criterio"]').forEach(radio => {
         radio.checked = radio.value === value;
       });
     } else $(key).value = value;
   }
+  $("exata-fields").open = Boolean(data.exata);
   visibility();
   resetDerivative();
   refreshFunctionPreview(0);
   invalidate();
 }
 
-function listExamples(method) {
-  const material = catalog[method] || [];
-  examples = [...material, ...saved];
-  const select = $("exemplo");
-  const blank = new Option("Exercício personalizado", "");
-  blank.disabled = true;
-  select.replaceChildren(blank);
-  for (const [label, items] of [
-    ["Meus exercícios", saved.filter(item => item.tipo !== "exemplo")],
-    ["Meus exemplos", saved.filter(item => item.tipo === "exemplo")],
-    ["Notas de aula", material],
-  ]) {
-    if (!items.length) continue;
-    const optgroup = document.createElement("optgroup");
-    optgroup.label = label;
-    for (const item of items) {
-      const name = item.id ? item.nome + " · " + methodTitles[item.metodo] : item.nome;
-      optgroup.append(new Option(name, String(examples.indexOf(item))));
-    }
-    select.append(optgroup);
-  }
-}
-
 function formInputs() {
   return Object.fromEntries(new FormData(form));
 }
 
-function hasExerciseChanges() {
+function canReplaceCalculator() {
   const inputs = formInputs();
-  return originalExerciseInputs && Object.keys(exerciseDefaults)
-    .some(key => inputs[key] !== originalExerciseInputs[key]);
+  const changed = !initialFormInputs || Object.keys(exerciseDefaults).some(key => inputs[key] !== initialFormInputs[key]);
+  return !changed || window.confirm("Descartar as alterações nos dados da calculadora?");
+}
+
+function exerciseVaries(inputs = formInputs()) {
+  return Boolean(originalExerciseInputs && Object.keys(exerciseDefaults)
+    .some(key => inputs[key] !== originalExerciseInputs[key]));
 }
 
 function updateExerciseVariation() {
   const notice = $("exercicio-variacao");
-  const message = hasExerciseChanges() ? "Alterações ainda não salvas" : "";
+  const message = exerciseVaries() ? "Variação do exercício" : "";
   if (notice.textContent !== message) notice.textContent = message;
-  $("exercicio-contexto").hidden = !activeExercise && !message;
 }
 
-function showExerciseContext(exercise) {
-  activeExercise = exercise || null;
-  originalExerciseInputs = formInputs();
-  resumeSaveDetails = false;
+function showExerciseContext(exercise, keepOriginal = false) {
+  currentExercise = exercise || null;
+  $("salvar-exercicio").textContent = exercise?.origem.tipo === "pessoal" ? "Atualizar exercício" : "Salvar exercício";
+  if (!keepOriginal) {
+    initialFormInputs = formInputs();
+    originalExerciseInputs = exercise ? initialFormInputs : null;
+  }
+  $("exercicio-titulo").textContent = exercise?.nome || "";
+  if (exercise) renderizarEnunciado($("exercicio-enunciado"), exercise.enunciado_latex || "");
+  else $("exercicio-enunciado").replaceChildren();
   const page = $("exercicio-pagina");
   const note = $("exercicio-nota");
-  if (exercise?.id) {
-    const kind = exercise.tipo === "exemplo" ? "Meu exemplo" : "Meu exercício";
-    page.textContent = exercise.referencia ? kind + " · " + exercise.referencia : kind;
-  } else {
-    page.textContent = exercise?.pagina ? "Notas de aula, p. " + exercise.pagina : "";
-  }
-  $("excluir-exercicio").hidden = !exercise?.id;
-  $("salvar-exercicio").textContent = exercise?.id ? "Salvar alterações" : "Salvar exercício";
-  note.textContent = exercise?.nota || "";
+  page.textContent = exercise?.origem?.pagina_impressa
+    ? "Notas de aula, p. " + exercise.origem.pagina_impressa : exercise?.referencia || "";
+  note.textContent = exercise?.observacao || "";
   page.hidden = !page.textContent;
   note.hidden = !note.textContent;
   $("exercicio-contexto").hidden = !exercise;
   updateExerciseVariation();
 }
 
-function selectExample(index) {
-  const exercise = examples[index];
-  $("exemplo").value = exercise ? String(index) : "";
-  fill(exercise || {criterio: "tolerancia"});
-  showExerciseContext(exercise);
-  refreshAdamsPreview();
+function exactSolutionFor(inputs) {
+  const exact = inputs.exata?.trim();
+  if (!exact) return;
+  const useExactStart = inputs.metodo === "adams" && inputs.inicio === "exata";
+  if (!useExactStart && originalExerciseInputs?.exata === inputs.exata &&
+      exactSolutionFields.some(key => inputs[key] !== originalExerciseInputs[key])) return;
+  return inputs.metodo === "sistemas" ? exact.split(/\r?\n/).map(line => line.trim()).filter(Boolean) : exact;
 }
 
 function showMethodRule(method) {
@@ -258,31 +286,22 @@ function showMethodRule(method) {
     : expression);
 }
 
-function chooseMethod(method, exercise = catalog[method]?.[0]) {
+function chooseMethod(method, exercise = null) {
   $("metodo").value = method;
   document.querySelectorAll(".method").forEach(button => {
     const active = button.dataset.metodo === method;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  $("metodo-movel").value = method;
   $("method-title").textContent = methodTitles[method];
   showMethodRule(method);
   $("result-guide").textContent = {
     bissecao: "Selecione uma iteração depois de calcular para ver qual metade do intervalo foi mantida.",
     newton: "Calcule a derivada para liberar a aproximação e acompanhar os chutes na tabela.",
   }[method] || "Percorra os passos na resolução ou abra a aba Tabela para consultar os valores.";
-  listExamples(method);
-  selectExample(examples.indexOf(exercise));
-}
-
-function canReplaceExercise() {
-  return !hasExerciseChanges() || window.confirm("Descartar as alterações deste exercício?");
-}
-
-function switchMethod(method) {
-  if (method !== $("metodo").value && canReplaceExercise()) chooseMethod(method);
-  $("metodo-movel").value = $("metodo").value;
+  fill(exercise?.configuracao || {});
+  showExerciseContext(exercise);
+  refreshAdamsPreview();
 }
 
 function number(value) {
@@ -301,15 +320,12 @@ function element(tag, content, className) {
 }
 
 async function postCalculation(path, data, signal) {
-  const response = await fetch(path, {
+  return fetchApi(path, {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify(data),
     signal,
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.erro || "Não foi possível concluir o cálculo.");
-  return result;
 }
 
 function criarLinhaNotacao(texto) {
@@ -325,6 +341,9 @@ function refreshFunctionPreview(delay = 140) {
   const preview = $("funcao-previa");
   const funcao = $("funcao").value.trim();
   const metodo = $("metodo").value;
+  const formato_funcao = $("formato_funcao").value;
+  const warning = $("funcao-previa-erro");
+  warning.hidden = true;
 
   if (!funcao || delay === 0) {
     preview.replaceChildren();
@@ -336,14 +355,18 @@ function refreshFunctionPreview(delay = 140) {
     const request = new AbortController();
     functionPreviewRequest = request;
     try {
-      const {linhas} = await postCalculation("/api/notacao-funcao", {funcao, metodo}, request.signal);
+      const {linhas} = await postCalculation("/api/notacao-funcao", {funcao, metodo, formato_funcao}, request.signal);
       if (functionPreviewRequest !== request) return;
       preview.replaceChildren(...linhas.map(criarLinhaNotacao));
       preview.hidden = linhas.length === 0;
-    } catch {
+    } catch (error) {
       if (functionPreviewRequest !== request) return;
       preview.replaceChildren();
       preview.hidden = true;
+      if (formato_funcao === "latex" && error.name !== "AbortError") {
+        warning.textContent = error.message;
+        warning.hidden = false;
+      }
     } finally {
       if (functionPreviewRequest === request) functionPreviewRequest = null;
     }
@@ -359,6 +382,8 @@ function mathNode(markup) {
 }
 
 function clearAdamsPreview() {
+  clearTimeout(adamsPreviewTimer);
+  adamsPreviewTimer = null;
   adamsPreviewRequest?.abort();
   adamsPreviewRequest = null;
   $("adams-preview").hidden = true;
@@ -369,17 +394,19 @@ async function refreshAdamsPreview() {
   clearAdamsPreview();
   if ($("metodo").value !== "adams") return;
 
-  const inicio = form.elements.inicio.value;
-  const exata = $("exata").value.trim();
-  const alfa = $("alfa").value.trim();
-  const iniciais = inicio === "informar" ? $("iniciais").value.trim() : "";
+  const inputs = formInputs();
+  const {a, b, h, inicio, funcao, formato_funcao} = inputs;
+  const exata = exactSolutionFor(inputs) || "";
+  const alfa = inputs.alfa?.trim() || "";
+  const iniciais = inputs.iniciais?.trim() || "";
   if (!exata && !alfa && !iniciais) return;
 
   const request = new AbortController();
   adamsPreviewRequest = request;
   try {
-    const data = {exata, alfa, iniciais, inicio, funcao: $("funcao").value, a: $("a").value, h: $("h").value};
-    const result = await postCalculation("/api/notacao-adams", data, request.signal);
+    const result = await postCalculation("/api/notacao-adams", {
+      a, b, h, inicio, funcao, formato_funcao, exata, alfa, iniciais,
+    }, request.signal);
     if (adamsPreviewRequest !== request) return;
     const formulas = [result.exata, ...result.iniciais].filter(Boolean).map(mathNode).filter(Boolean);
     $("adams-preview").replaceChildren(...formulas);
@@ -416,6 +443,8 @@ function showBisectionStep(index) {
 function stopSequence() {
   clearInterval(sequenceTimer);
   sequenceTimer = null;
+  sequenceObserver?.disconnect();
+  sequenceObserver = null;
   $("quadro-demonstracao").classList.remove("quadro-escrevendo");
 }
 
@@ -425,28 +454,26 @@ function showFinalResult(visible) {
   $("result-parada").hidden = !visible || !$("result-parada").textContent;
 }
 
-// Explica, com a conta da última linha, por que a bisseção ou Newton parou.
-function stopExplanation(result) {
-  const detail = result.detalhes;
-  const last = result.linhas.at(-1);
-  if (!("iteracoes" in detail) || !last) return "";
-  const iteration = last[0];
-  if (result.estado === "iteracoes") {
-    return `Parou na iteração ${iteration} porque ela é a iteração pedida.`;
+function stopExplanation({detalhes, linhas, estado}) {
+  if (!("iteracoes" in detalhes)) return "";
+  const last = linhas.at(-1);
+  const iteration = last?.[0];
+  const newton = "derivada" in detalhes;
+  if (estado === "exata") {
+    if (!last) return newton
+      ? "A aproximação inicial já era uma raiz, pois f(p₀) = 0."
+      : "Um dos extremos já era uma raiz, pois f(a) = 0 ou f(b) = 0.";
+    return `A iteração ${iteration} encontrou uma raiz exata, pois f(p${iteration}) = 0.`;
   }
-  if (result.estado === "exata") {
-    return `Parou na iteração ${iteration} porque f(p${iteration}) = 0, então p${iteration} é uma raiz exata.`;
-  }
-  if (result.estado === "convergiu") {
-    // Os espaços fixos ( ) impedem que a quebra de linha separe uma conta do seu valor.
-    const measure = "derivada" in detail ? `|p${iteration} − p${iteration - 1}|` : "(b − a)/2";
-    return `Parou na iteração ${iteration} porque ${measure} = ${number(last.at(-1))} ` +
-      `ficou menor que TOL = ${number(detail.tolerancia)}.`;
+  if (estado === "iteracoes" && last) return `A iteração ${iteration} completou a quantidade solicitada.`;
+  if (estado === "convergiu" && last) {
+    const measure = newton ? `|p${iteration} − p${iteration - 1}|` : "(b − a)/2";
+    return `A iteração ${iteration} atingiu a tolerância. ${measure} = ${number(last.at(-1))} ficou abaixo de TOL = ${number(detalhes.tolerancia)}.`;
   }
   return "";
 }
 
-function updateSequenceButton() {
+function updateSequenceButtons() {
   const complete = writtenLines === boardLines.length;
   $("calculo-proxima-linha").textContent = complete ? "Recomeçar etapa" : "Próxima linha";
   $("calculo-reproducao").textContent = sequenceTimer === null ? "Reproduzir" : "Pausar";
@@ -463,14 +490,25 @@ function writeBoardLines(limit) {
   }
   $("calculo-progresso").max = boardLines.length;
   $("calculo-progresso").value = writtenLines;
-  if (writtenLines === boardLines.length) {
-    stopSequence();
-    if (sequenceIndex === lastResult.linhas.length - 1) showFinalResult(true);
+}
+
+function finishBoard() {
+  stopSequence();
+  writeBoardLines(boardLines.length);
+  showFinalResult(true);
+  updateSequenceButtons();
+}
+
+function advanceBoard() {
+  if (writtenLines + 1 >= boardLines.length) finishBoard();
+  else {
+    writeBoardLines(writtenLines + 1);
+    updateSequenceButtons();
   }
-  updateSequenceButton();
 }
 
 function showSequenceStep(index) {
+  sequenceIndex = index;
   const {linhas, metodo} = lastResult;
   const end = linhas.length - 1;
   const step = linhas[index][0];
@@ -492,29 +530,50 @@ function showSequenceStep(index) {
 }
 
 function resetBoard(index) {
+  stopSequence();
+  sequenceIndex = index;
   const component = lastResult.metodo === "sistemas" ? Number($("quadro-variavel").value) : 0;
   boardLines = linhasDoQuadro(lastResult, index, component, number);
-  sequenceIndex = index;
-  stopSequence();
-  showFinalResult(false);
   $("quadro-demonstracao").replaceChildren();
   writtenLines = 0;
-  writeBoardLines(1);
+  showFinalResult(false);
+  advanceBoard();
 }
 
 function playSequence() {
+  stopSequence();
   if (writtenLines === boardLines.length) resetBoard(sequenceIndex);
   if (writtenLines === boardLines.length) return;
   $("quadro-demonstracao").classList.add("quadro-escrevendo");
-  sequenceTimer = setInterval(() => {
-    writeBoardLines(writtenLines + 1);
-  }, 610);
-  updateSequenceButton();
+  sequenceTimer = setInterval(advanceBoard, 610);
+  updateSequenceButtons();
+}
+
+function playSequenceWhenVisible() {
+  const panel = $("calculo-sequencia");
+  const bounds = panel.getBoundingClientRect();
+  const visible = Math.min(bounds.bottom, window.innerHeight) - Math.max(bounds.top, 0);
+  if (visible >= bounds.height / 2) {
+    playSequence();
+    return;
+  }
+
+  const observer = new IntersectionObserver(([entry]) => {
+    if (sequenceObserver === observer && entry.intersectionRatio >= 0.5) playSequence();
+  }, {threshold: 0.5});
+  sequenceObserver = observer;
+  observer.observe(panel);
+}
+
+function selectSequenceStep(index) {
+  showSequenceStep(index);
+  if (resolvedExport) resolvedExport.passo = index;
 }
 
 function setupSequence() {
   const {linhas, metodo} = lastResult;
   const end = linhas.length - 1;
+  const autoplay = resultView === "quadro" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   $("calculo-sequencia").hidden = false;
   $("quadro-passo-campo").hidden = metodo === "bissecao" || end <= 0;
   $("quadro-passo-rotulo").textContent = metodo === "newton" ? "Iteração" : "Passo";
@@ -526,7 +585,12 @@ function setupSequence() {
   } else {
     const root = metodo === "bissecao" || metodo === "newton";
     const first = root ? 0 : metodo === "adams" ? 4 : 1;
-    showSequenceStep(Math.min(first, end));
+    showSequenceStep(autoplay ? Math.min(first, end) : root ? 0 : end);
+  }
+  if (autoplay) {
+    playSequenceWhenVisible();
+  } else {
+    finishBoard();
   }
 }
 
@@ -541,7 +605,7 @@ function selectResultView(view, focus = false) {
   }
   if (view === "tabela") {
     stopSequence();
-    updateSequenceButton();
+    updateSequenceButtons();
   }
   if (focus) $("aba-" + view).focus();
 }
@@ -555,7 +619,6 @@ function render(result) {
     : "Tolerância atingida";
   $("error-box").hidden = true;
   $("resultado").hidden = false;
-  $("ver-resultado").hidden = false;
   setCalculationStatus("done", result.estado === "iteracoes"
     ? "Iteração calculada"
     : result.estado === "exata"
@@ -586,9 +649,8 @@ function render(result) {
   if (detail.tolerancia !== null && detail.tolerancia !== undefined)
     details.push(["Tolerância solicitada", number(detail.tolerancia)]);
   if (detail.intervalo) details.push(["Intervalo original", `[${detail.intervalo.map(number).join("; ")}]`]);
-  if (detail.inicio) details.push(["Valores iniciais · w₁, w₂, w₃", startLabels[detail.inicio]]);
-  const finalError = result.comparacao?.at(-1)?.[1];
-  if (result.comparacao) details.push(["Erro em b · |y(b) − w|", finalError === null ? "—" : number(finalError)]);
+  const inicio = detail.inicio ?? result.inicio;
+  if (adamsStartLabels[inicio]) details.push(["Valores iniciais de Adams · w₁, w₂, w₃", adamsStartLabels[inicio]]);
   $("result-details").replaceChildren();
   details.forEach(([name, value]) => {
     const item = element("div");
@@ -608,8 +670,6 @@ function render(result) {
     "|pᵢ − pᵢ₋₁|": ["Diferença absoluta", "|pᵢ − pᵢ₋₁|"],
     t: ["Tempo", "t"],
     "y ≈ w": ["Aproximação", "y ≈ w"],
-    "y(t)": ["Solução exata", "y(tᵢ)"],
-    "|y(t) − w|": ["Erro", "|y(tᵢ) − wᵢ|"],
   };
   const headings = result.colunas.map(column => columnLabels[column] || [column]);
   const approximation = result.colunas.indexOf("pᵢ");
@@ -621,34 +681,46 @@ function render(result) {
     if (index === approximation) cell.classList.add("approximation-column");
     head.append(cell);
   });
+  const exactHeadings = result.valores_exatos
+    ? result.resultado.flatMap((_, i, values) => {
+        const label = values.length > 1 ? " · y" + (i + 1) : "";
+        return ["Exata" + label, "Erro absoluto" + label];
+      })
+    : [];
+  for (const title of exactHeadings) {
+    const cell = element("th", title);
+    cell.scope = "col";
+    head.append(cell);
+  }
   $("table-head").replaceChildren(head);
 
-  // A comparação com a solução exata entra só na tabela; o quadro continua lendo result.linhas.
-  const tableRows = result.comparacao
-    ? result.linhas.map((line, index) => [...line, ...result.comparacao[index]])
-    : result.linhas;
   const rows = document.createDocumentFragment();
-  tableRows.forEach((line, index) => {
+  result.linhas.forEach((line, index) => {
     const row = element("tr");
     row.dataset.iteracao = index;
-    line.forEach((value, index) => {
-      const cell = element("td", value === null ? "—" : number(value));
-      if (index === 0) {
+    line.forEach((value, column) => {
+      const cell = element("td", number(value));
+      if (column === 0) {
         const button = element("button", cell.textContent, "table-step");
         button.type = "button";
         button.setAttribute("aria-label", `Abrir ${root ? "iteração" : "passo"} ${value} no quadro`);
         cell.replaceChildren(button);
       }
-      if (index === approximation) cell.classList.add("approximation-column");
+      if (column === approximation) cell.classList.add("approximation-column");
       row.append(cell);
+    });
+    result.valores_exatos?.[index]?.forEach((value, component) => {
+      const approximate = line[component + 2];
+      row.append(element("td", value === null ? "—" : number(value)),
+                 element("td", value === null ? "—" : number(Math.abs(approximate - value))));
     });
     rows.append(row);
   });
   $("table-body").replaceChildren(rows);
-  const stop = stopExplanation(result);
-  $("result-parada").textContent = stop;
-  $("table-parada").textContent = stop;
-  $("table-parada").hidden = !stop;
+  const explanation = stopExplanation(result);
+  $("result-parada").textContent = explanation;
+  $("table-parada").textContent = explanation;
+  $("table-parada").hidden = !explanation;
   const hasRows = result.linhas.length > 0;
   $("copiar").disabled = !hasRows;
   $("table-scroll").hidden = !hasRows;
@@ -657,10 +729,9 @@ function render(result) {
   lastResult = {
     colunas: headings.map(([label, symbol]) => symbol ? `${label} (${symbol})` : label),
     linhas: result.linhas,
-    tabela: tableRows,
     metodo: $("metodo").value,
     estado: result.estado,
-    inicio: result.inicio,
+    inicio,
     quadro: result.quadro,
     resultado: result.resultado,
     h: detail.h,
@@ -681,7 +752,7 @@ function render(result) {
 $("calculo-proxima-linha").addEventListener("click", () => {
   stopSequence();
   if (writtenLines === boardLines.length) resetBoard(sequenceIndex);
-  else writeBoardLines(writtenLines + 1);
+  else advanceBoard();
 });
 
 $("calculo-reproducao").addEventListener("click", () => {
@@ -689,21 +760,19 @@ $("calculo-reproducao").addEventListener("click", () => {
     playSequence();
   } else {
     stopSequence();
-    updateSequenceButton();
+    updateSequenceButtons();
   }
 });
 
 $("calculo-final").addEventListener("click", () => {
-  // Vou para a última etapa, para o quadro e o cartão mostrarem a mesma iteração.
   const end = lastResult.linhas.length - 1;
-  if (end >= 0 && sequenceIndex !== end) showSequenceStep(end);
-  writeBoardLines(boardLines.length);
-  showFinalResult(true);
+  if (end >= 0 && sequenceIndex !== end) selectSequenceStep(end);
+  finishBoard();
   $("result-cards").focus();
 });
 
-$("quadro-passo").addEventListener("input", event => showSequenceStep(Number(event.target.value)));
-$("quadro-variavel").addEventListener("change", () => showSequenceStep(sequenceIndex));
+$("quadro-passo").addEventListener("input", event => selectSequenceStep(Number(event.target.value)));
+$("quadro-variavel").addEventListener("change", () => selectSequenceStep(sequenceIndex));
 
 $("abas-resultado").addEventListener("click", event => {
   const tab = event.target.closest("[data-view]");
@@ -723,64 +792,46 @@ $("abas-resultado").addEventListener("keydown", event => {
   selectResultView(resultViews[next], true);
 });
 
-$("ver-resultado").addEventListener("click", event => {
-  event.preventDefault();
-  const title = $("result-title");
-  title.focus({preventScroll: true});
-  title.scrollIntoView({block: "start"});
-});
-
 $("bissecao-iteracao").addEventListener("change", event => {
-  showSequenceStep(Number(event.target.value));
+  selectSequenceStep(Number(event.target.value));
 });
 
 $("table-body").addEventListener("click", event => {
   const row = event.target.closest("tr[data-iteracao]");
   if (!row) return;
-  showSequenceStep(Number(row.dataset.iteracao));
+  selectSequenceStep(Number(row.dataset.iteracao));
   selectResultView("quadro", true);
 });
 
 $("metodos").addEventListener("click", event => {
   const button = event.target.closest("[data-metodo]");
-  if (button) switchMethod(button.dataset.metodo);
-});
-
-$("exemplo").addEventListener("change", () => {
-  const exercise = examples[$("exemplo").value];
-  if (!canReplaceExercise()) {
-    $("exemplo").value = activeExercise ? String(examples.indexOf(activeExercise)) : "";
-  } else if (exercise?.id && exercise.metodo !== $("metodo").value) {
-    chooseMethod(exercise.metodo, exercise);
-  } else {
-    selectExample(examples.indexOf(exercise));
+  if (!button) return;
+  if (button.dataset.metodo !== $("metodo").value) {
+    if (!canReplaceCalculator()) return;
+    chooseMethod(button.dataset.metodo);
   }
+  mudarVista("calculadora");
 });
 
-$("novo-exercicio").addEventListener("click", () => {
-  if (!canReplaceExercise()) return;
-  selectExample(-1);
-  $("funcao").focus();
-});
-
-// Enquanto um desses campos é digitado, a prévia do Adams some; ela volta quando o campo muda.
-form.addEventListener("change", event => {
-  if (adamsPreviewFields.includes(event.target.name)) refreshAdamsPreview();
-});
+$("exata").addEventListener("invalid", () => { $("exata-fields").open = true; });
 
 form.addEventListener("input", event => {
-  if (event.target.id === "exemplo") return;
   invalidate();
-  if (event.target.name === "funcao") {
+  $("status-salvamento").textContent = "";
+  if (event.target.name === "funcao" || event.target.name === "formato_funcao") {
     resetDerivative();
     refreshFunctionPreview();
   }
-  if (radioFields.includes(event.target.name)) visibility();
+  if (["criterio", "formato_funcao", "inicio"].includes(event.target.name)) visibility();
   updateExerciseVariation();
-  if (adamsPreviewFields.includes(event.target.name)) clearAdamsPreview();
+  if ($("metodo").value === "adams" && adamsPreviewFields.includes(event.target.name)) {
+    clearAdamsPreview();
+    if (event.target.name === "inicio") refreshAdamsPreview();
+    else adamsPreviewTimer = setTimeout(refreshAdamsPreview, 200);
+  }
 });
 
-$("derivar").addEventListener("click", async () => {
+async function derivarFormulario() {
   const input = $("funcao");
   if (!input.reportValidity()) return;
 
@@ -792,7 +843,11 @@ $("derivar").addEventListener("click", async () => {
   $("derivar").textContent = "Calculando derivada…";
 
   try {
-    const result = await postCalculation("/api/derivar", {funcao: input.value}, request.signal);
+    const result = await postCalculation("/api/derivar", {
+      funcao: input.value,
+      metodo: "newton",
+      formato_funcao: $("formato_funcao").value,
+    }, request.signal);
     if (derivativeRequest !== request) return;
     const preview = $("derivative-preview");
     const formula = mathNode(result.mathml);
@@ -802,6 +857,7 @@ $("derivar").addEventListener("click", async () => {
       preview.textContent = `f′(x) = ${result.derivada}`;
     }
     preview.hidden = false;
+    return true;
   } catch (error) {
     if (derivativeRequest !== request) return;
     $("derivative-error").textContent = error instanceof TypeError
@@ -816,14 +872,20 @@ $("derivar").addEventListener("click", async () => {
       updateCalculateButton();
     }
   }
-});
+}
 
-form.addEventListener("submit", async event => {
-  event.preventDefault();
-  if ($("calcular").disabled) return;
+async function executarCalculo() {
+  if ($("calcular").disabled || !form.reportValidity()) return;
   invalidate();
   const requestVersion = version;
   const data = formInputs();
+  const exact = exactSolutionFor(data);
+  delete data.exata;
+  if (exact) Object.assign(data, {exata: exact, comparar: true});
+  const exercise = currentExercise?.origem.tipo === "notas_de_aula"
+    ? {...currentExercise, fonte: catalogSource}
+    : currentExercise;
+  const snapshot = {dados: {...data}, exercicio: exercise, variacao: exerciseVaries()};
   data.quadro = true;
   calculating = true;
   updateCalculateButton();
@@ -834,11 +896,14 @@ form.addEventListener("submit", async event => {
     const result = await postCalculation("/api/calcular", data);
     if (requestVersion !== version) return;
     render(result);
+    resolvedExport = {...snapshot, resultado: result, passo: result.linhas.length ? sequenceIndex : -1};
+    $("exportacao").hidden = false;
+    $("exportar-anterior").hidden = true;
   } catch (error) {
     if (requestVersion !== version) return;
     $("error-box").hidden = false;
     $("error-message").textContent = error instanceof TypeError
-      ? "Não foi possível conectar à calculadora. Confira se o servidor Python continua aberto."
+      ? "Não foi possível conectar à calculadora. Confira se o terminal continua aberto."
       : error.message;
     setCalculationStatus("error", "Revise os dados");
   } finally {
@@ -846,13 +911,18 @@ form.addEventListener("submit", async event => {
     updateCalculateButton();
     $("calcular").textContent = "Calcular aproximação";
   }
+}
+
+$("derivar").addEventListener("click", derivarFormulario);
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  executarCalculo();
 });
 
 $("copiar").addEventListener("click", async () => {
   if (!lastResult) return;
-  const text = [lastResult.colunas, ...lastResult.tabela]
-    .map(row => row.map(value => value ?? "").join("\t"))
-    .join("\n");
+  const text = [...$("table-head").rows, ...$("table-body").rows]
+    .map(row => [...row.cells].map(cell => cell.textContent).join("\t")).join("\n");
   try {
     await navigator.clipboard.writeText(text);
     $("copiar").textContent = "Tabela copiada";
@@ -861,210 +931,4 @@ $("copiar").addEventListener("click", async () => {
   }
 });
 
-async function getJson(path) {
-  const response = await fetch(path);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.erro || "Não foi possível carregar os exercícios.");
-  return result;
-}
-
-function showSavedError(message) {
-  $("exercicios-erro").textContent = message;
-  $("exercicios-erro").hidden = !message;
-}
-
-async function loadCatalog() {
-  const initialVersion = version;
-  const [material, mine] = await Promise.allSettled([getJson("/exercicios.json"), getJson("/api/exercicios")]);
-  catalog = material.status === "fulfilled" ? material.value : {};
-  saved = mine.status === "fulfilled" ? mine.value.exercicios : [];
-  // Se o arquivo dos salvos não abrir, o servidor também recusa salvar, para não apagá-lo.
-  const errors = [];
-  if (material.status === "rejected") errors.push("Não foi possível carregar as notas de aula.");
-  if (mine.status === "rejected") errors.push("Não foi possível carregar seus exercícios.");
-  showSavedError(errors.join(" "));
-  const method = $("metodo").value;
-  listExamples(method);
-  if (version === initialVersion) selectExample(examples.indexOf(catalog[method]?.[0]));
-  else $("exemplo").value = "";
-}
-
-// Mostra o exercício salvo no menu sem preencher de novo o formulário,
-// para não apagar o resultado nem a derivada que já estão na tela.
-function markSaved(id, message) {
-  listExamples($("metodo").value);
-  const index = examples.findIndex(item => item.id === id);
-  $("exemplo").value = index < 0 ? "" : String(index);
-  showExerciseContext(examples[index]);
-  if (message) {
-    $("exercicio-contexto").hidden = false;
-    $("exercicio-variacao").textContent = message;
-  }
-}
-
-function showSaveSummary(inputs) {
-  const summary = $("salvar-resumo");
-  summary.replaceChildren();
-  const row = (label, value) => summary.append(element("dt", label), element("dd", value));
-  const system = inputs.metodo === "sistemas";
-  row(system ? "Sistema" : $("funcao-label").textContent, inputs.funcao.trim());
-  if (inputs.p0 !== undefined) row("Ponto inicial · p₀", inputs.p0);
-  if (inputs.a !== undefined) row("Intervalo", "[" + inputs.a + " ; " + inputs.b + "]");
-  if (inputs.criterio === "tolerancia") {
-    row("Tolerância", inputs.tolerancia);
-    row("Máximo de iterações", inputs.limite);
-  } else if (inputs.criterio === "iteracoes") {
-    row("Iteração desejada", inputs.iteracoes);
-  }
-  if (inputs.alfa !== undefined) row(system ? "Valores iniciais" : "Condição inicial · y(a)", inputs.alfa);
-  if (inputs.h !== undefined) row("Passo · h", inputs.h);
-  if (inputs.inicio) row("Origem de w₁, w₂, w₃", startLabels[inputs.inicio]);
-  if (inputs.iniciais) row("w₁, w₂, w₃", inputs.iniciais);
-  if (inputs.exata) row("Solução exata · y(t)", inputs.exata);
-}
-
-function openSaveDialog() {
-  if (!form.reportValidity()) return;
-  const method = $("metodo").value;
-  const editing = activeExercise?.id ? activeExercise : null;
-  $("salvar-titulo").textContent = editing ? "Editar exercício salvo" : "Salvar exercício";
-  $("salvar-descricao").textContent = methodTitles[method] + " · Neste computador";
-  showSaveSummary(formInputs());
-  if (!resumeSaveDetails) {
-    $("salvar-nome").value = editing?.nome ?? "";
-    $("form-salvar").elements.tipo.value = editing?.tipo ?? "exercicio";
-    $("salvar-referencia").value = editing?.referencia ?? "";
-    $("salvar-nota").value = editing?.nota ?? "";
-    $("salvar-opcoes").open = false;
-  }
-  resumeSaveDetails = false;
-  $("salvar-novo").hidden = !editing;
-  $("salvar-confirmar").textContent = editing ? "Salvar alterações" : "Salvar exercício";
-  $("salvar-erro").hidden = true;
-  $("dialogo-salvar").showModal();
-  $("salvar-nome").focus();
-}
-
-async function saveExercise(asNew) {
-  if ($("salvar-confirmar").disabled) return;
-  const name = $("salvar-nome");
-  if (!name.value.trim()) {
-    $("salvar-erro").textContent = "Dê um nome para encontrar o exercício depois.";
-    $("salvar-erro").hidden = false;
-    name.focus();
-    return;
-  }
-  const method = $("metodo").value;
-  const inputs = formInputs();
-  const editing = activeExercise?.id;
-  const data = {
-    metodo: method,
-    tipo: $("form-salvar").elements.tipo.value,
-    nome: name.value,
-    referencia: $("salvar-referencia").value,
-    nota: $("salvar-nota").value,
-    // formInputs só traz os campos visíveis, que são os do método atual.
-    campos: Object.fromEntries(Object.keys(exerciseDefaults)
-      .filter(key => key in inputs)
-      .map(key => [key, inputs[key]])),
-  };
-  if (editing && !asNew) data.id = editing;
-  if (asNew && data.nome.trim() === activeExercise.nome) {
-    const names = new Set(saved.filter(item => item.metodo === method).map(item => item.nome));
-    // Tiro o "(cópia N)" do nome para a cópia de uma cópia virar "(cópia 2)", e não "(cópia) (cópia)".
-    const base = activeExercise.nome.replace(/ \(cópia(?: \d+)?\)$/, "");
-    let copy = 1;
-    do {
-      const suffix = copy === 1 ? " (cópia)" : " (cópia " + copy + ")";
-      data.nome = base.slice(0, name.maxLength - suffix.length) + suffix;
-      copy += 1;
-    } while (names.has(data.nome));
-  }
-
-  const buttons = ["salvar-confirmar", "salvar-novo", "salvar-cancelar", "revisar-campos"].map($);
-  buttons.forEach(button => { button.disabled = true; });
-  try {
-    const result = await postCalculation("/api/exercicios/salvar", data);
-    saved = result.exercicios;
-    showSavedError("");
-    $("dialogo-salvar").close();
-    markSaved(result.exercicio.id, asNew ? "Cópia salva." : "Exercício salvo.");
-  } catch (error) {
-    $("salvar-erro").textContent = error instanceof TypeError
-      ? "Não foi possível conectar à calculadora. Confira se o servidor Python continua aberto."
-      : error.message;
-    $("salvar-erro").hidden = false;
-  } finally {
-    buttons.forEach(button => { button.disabled = false; });
-  }
-}
-
-$("salvar-exercicio").addEventListener("click", openSaveDialog);
-$("revisar-campos").addEventListener("click", () => {
-  resumeSaveDetails = true;
-  $("dialogo-salvar").close();
-  $("funcao").focus();
-});
-$("dialogo-salvar").addEventListener("cancel", event => {
-  if ($("salvar-confirmar").disabled) event.preventDefault();
-});
-$("salvar-cancelar").addEventListener("click", () => $("dialogo-salvar").close());
-$("form-salvar").addEventListener("input", () => { $("salvar-erro").hidden = true; });
-$("salvar-novo").addEventListener("click", () => saveExercise(true));
-$("form-salvar").addEventListener("submit", event => {
-  event.preventDefault();
-  saveExercise(false);
-});
-
-$("excluir-exercicio").addEventListener("click", () => {
-  const exercise = activeExercise;
-  if (!exercise?.id) return;
-  $("excluir-titulo").textContent = exercise.tipo === "exemplo" ? "Excluir exemplo?" : "Excluir exercício?";
-  $("excluir-descricao").textContent =
-    `“${exercise.nome}” sai da lista de salvos. Os dados preenchidos no formulário continuam na tela.`;
-  $("excluir-erro").hidden = true;
-  $("dialogo-excluir").showModal();
-  $("excluir-cancelar").focus();
-});
-$("excluir-cancelar").addEventListener("click", () => $("dialogo-excluir").close());
-$("dialogo-excluir").addEventListener("cancel", event => {
-  if ($("excluir-confirmar").disabled) event.preventDefault();
-});
-$("form-excluir").addEventListener("submit", async event => {
-  event.preventDefault();
-  const exercise = activeExercise;
-  const button = $("excluir-confirmar");
-  if (button.disabled) return;
-  button.disabled = true;
-  $("excluir-cancelar").disabled = true;
-  try {
-    const result = await postCalculation("/api/exercicios/excluir", {id: exercise.id});
-    saved = result.exercicios;
-    $("dialogo-excluir").close();
-    markSaved(null, "Exercício excluído. Os dados continuam no formulário.");
-  } catch (error) {
-    $("excluir-erro").textContent = error instanceof TypeError
-      ? "Não foi possível conectar à calculadora. Confira se o servidor Python continua aberto."
-      : error.message;
-    $("excluir-erro").hidden = false;
-  } finally {
-    button.disabled = false;
-    $("excluir-cancelar").disabled = false;
-  }
-});
-
-const mobileMethods = $("metodo-movel");
-for (const item of $("metodos").children) {
-  if (item.classList.contains("nav-group")) {
-    const group = document.createElement("optgroup");
-    group.label = item.textContent;
-    mobileMethods.append(group);
-  } else {
-    const method = item.dataset.metodo;
-    mobileMethods.lastElementChild.append(new Option(methodTitles[method], method));
-  }
-}
-mobileMethods.addEventListener("change", event => switchMethod(event.target.value));
-
 chooseMethod("bissecao");
-loadCatalog();

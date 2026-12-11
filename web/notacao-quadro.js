@@ -19,6 +19,15 @@ function semParentesesDoQuadro(no) {
     ? no.children[1] : no;
 }
 
+function raizDoQuadro(radicando) {
+  const antes = noDoQuadro("mspace");
+  antes.setAttribute("width", "0.14em");
+  antes.setAttribute("height", "0.55em");
+  const depois = noDoQuadro("mspace");
+  depois.setAttribute("width", "0.12em");
+  return noDoQuadro("msqrt", antes, radicando, depois);
+}
+
 function numeroDoQuadro(texto) {
   const [base, expoente] = texto.toLowerCase().split("e");
   if (expoente === undefined) return noDoQuadro("mn", base);
@@ -49,14 +58,7 @@ function simboloDoQuadro(nome) {
 function chamadaDoQuadro(nome, argumentos) {
   if (argumentos.length === 1) {
     const [argumento] = argumentos;
-    if (nome === "sqrt") {
-      const antes = noDoQuadro("mspace");
-      antes.setAttribute("width", "0.14em");
-      antes.setAttribute("height", "0.55em");
-      const depois = noDoQuadro("mspace");
-      depois.setAttribute("width", "0.12em");
-      return noDoQuadro("msqrt", antes, semParentesesDoQuadro(argumento), depois);
-    }
+    if (nome === "sqrt") return raizDoQuadro(semParentesesDoQuadro(argumento));
     if (nome === "exp") return noDoQuadro("msup", noDoQuadro("mi", "e"), semParentesesDoQuadro(argumento));
     if (nome === "abs") return delimitadoNoQuadro(semParentesesDoQuadro(argumento), "|", "|");
   }
@@ -68,7 +70,23 @@ function chamadaDoQuadro(nome, argumentos) {
   return noDoQuadro("mrow", simboloDoQuadro(nome), noDoQuadro("mo", "\u2061"), delimitadoNoQuadro(lista));
 }
 
-function expressaoDoQuadro(texto) {
+const mathmlDoQuadro = {
+  grupo: delimitadoNoQuadro,
+  numero: numeroDoQuadro,
+  simbolo: simboloDoQuadro,
+  chamada: chamadaDoQuadro,
+  indice: (simbolo, indice) => noDoQuadro("msub", simbolo, indice),
+  unario: (operador, termo) => noDoQuadro("mrow", noDoQuadro("mo", operador), termo),
+  binario(operador, esquerda, direita) {
+    if (operador === "/") {
+      return noDoQuadro("mfrac", semParentesesDoQuadro(esquerda), semParentesesDoQuadro(direita));
+    }
+    if (operador === "^") return noDoQuadro("msup", esquerda, semParentesesDoQuadro(direita));
+    return noDoQuadro("mrow", esquerda, noDoQuadro("mo", operador), direita);
+  },
+};
+
+function expressaoDoQuadro(texto, renderizar = mathmlDoQuadro) {
   // O quadro recebe expressões canônicas e contas geradas pelo aplicativo. Só a apresentação é analisada aqui.
   const tokens = texto.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+−]?\d+)?|[A-Za-z_]\w*′?|[^\s]/g) || [];
   let posicao = 0;
@@ -87,30 +105,30 @@ function expressaoDoQuadro(texto) {
     if (consumir("(")) {
       const conteudo = ler();
       exigir(")");
-      return delimitadoNoQuadro(conteudo);
+      return renderizar.grupo(conteudo);
     }
     const token = tokens[posicao++];
-    if (/^(?:\d|\.\d)/.test(token ?? "")) return numeroDoQuadro(token);
+    if (/^(?:\d|\.\d)/.test(token ?? "")) return renderizar.numero(token);
     if (!/^[A-Za-z_]/.test(token ?? "")) throw new SyntaxError("Símbolo inesperado no quadro");
 
     if (consumir("(")) {
       const argumentos = [ler()];
       while (consumir(",")) argumentos.push(ler());
       exigir(")");
-      return chamadaDoQuadro(token, argumentos);
+      return renderizar.chamada(token, argumentos);
     }
-    const simbolo = simboloDoQuadro(token);
+    const simbolo = renderizar.simbolo(token);
     if (!consumir("[")) return simbolo;
     const indice = ler();
     exigir("]");
-    return noDoQuadro("msub", simbolo, indice);
+    return renderizar.indice(simbolo, indice);
   }
 
   function ler(minimo = 1) {
     const inicial = tokens[posicao];
     let esquerda;
     if (consumir("+") || consumir("-") || consumir("−")) {
-      esquerda = noDoQuadro("mrow", noDoQuadro("mo", inicial === "+" ? "+" : "−"), ler(3));
+      esquerda = renderizar.unario(inicial === "+" ? "+" : "−", ler(3));
     } else {
       esquerda = atomo();
     }
@@ -119,14 +137,8 @@ function expressaoDoQuadro(texto) {
       posicao++;
       const nivel = precedenciaQuadro[op];
       const direita = ler(nivel + (op === "^" ? 0 : 1));
-      if (op === "/") {
-        esquerda = noDoQuadro("mfrac", semParentesesDoQuadro(esquerda), semParentesesDoQuadro(direita));
-      } else if (op === "^") {
-        esquerda = noDoQuadro("msup", esquerda, semParentesesDoQuadro(direita));
-      } else {
-        const operador = {"-": "−", "*": "·", "×": "·"}[op] || op;
-        esquerda = noDoQuadro("mrow", esquerda, noDoQuadro("mo", operador), direita);
-      }
+      const operador = {"-": "−", "*": "·", "×": "·"}[op] || op;
+      esquerda = renderizar.binario(operador, esquerda, direita);
     }
     return esquerda;
   }

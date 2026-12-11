@@ -1,15 +1,33 @@
 import ast
 
-from .funcoes import analisar, ler_funcao
+from .funcoes import LimiteExpressao, analisar, ler_funcao
+
+
+MAX_CARACTERES_DERIVADA = 2000
+ERRO_DERIVADA = "A derivada é complexa demais. Simplifique a função."
+REGRAS = {
+    "sin": "cos({})",
+    "cos": "(-sin({}))",
+    "tan": "(1 / cos({})^2)",
+    "sqrt": "(1 / (2*sqrt({})))",
+    "exp": "exp({})",
+    "log": "(1 / ({}))",
+    "abs": "(({}) / abs({}))",
+}
+
+
+def _compor(formato, *partes):
+    comprimento = len(formato) + sum(map(len, partes)) - 2 * len(partes)
+    if comprimento > MAX_CARACTERES_DERIVADA:
+        raise LimiteExpressao(ERRO_DERIVADA)
+    return formato.format(*partes)
 
 
 def texto(no):
     if isinstance(no, ast.Constant) and no.value in (0, 1):
         return str(int(no.value))
-    expressao = ast.unparse(no)
-    if isinstance(no, (ast.BinOp, ast.UnaryOp)):
-        return f"({expressao})"
-    return expressao
+    formato = "({})" if isinstance(no, (ast.BinOp, ast.UnaryOp)) else "{}"
+    return _compor(formato, ast.unparse(no))
 
 
 def operacao(a, sinal, b):
@@ -26,7 +44,7 @@ def operacao(a, sinal, b):
         return a
     if sinal == "^" and b == "0":
         return "1"
-    return f"({a} {sinal} {b})"
+    return _compor("({} {} {})", a, sinal, b)
 
 
 def derivar(no):
@@ -40,7 +58,6 @@ def derivar(no):
         return operacao("-1", "*", du) if isinstance(no.op, ast.USub) else du
 
     if isinstance(no, ast.BinOp):
-        u, v = texto(no.left), texto(no.right)
         du, dv = derivar(no.left), derivar(no.right)
         if du == "0" and dv == "0":
             return "0"
@@ -48,6 +65,7 @@ def derivar(no):
             return operacao(du, "+", dv)
         if isinstance(no.op, ast.Sub):
             return operacao(du, "-", dv)
+        u, v = texto(no.left), texto(no.right)
         if isinstance(no.op, ast.Mult):
             # (u*v)' = u'*v + u*v'
             return operacao(operacao(du, "*", v), "+", operacao(u, "*", dv))
@@ -61,28 +79,25 @@ def derivar(no):
             return operacao(operacao(v, "*", operacao(u, "^", expoente)), "*", du)
         if du == "0":
             # (c^v)' = c^v*ln(c)*v'
-            return operacao(operacao(operacao(u, "^", v), "*", f"log({u})"), "*", dv)
+            return operacao(operacao(operacao(u, "^", v), "*", _compor("log({})", u)), "*", dv)
         # (u^v)' = u^v * (v'*ln(u) + v*u'/u)
-        soma = operacao(operacao(dv, "*", f"log({u})"), "+", operacao(v, "*", operacao(du, "/", u)))
+        soma = operacao(operacao(dv, "*", _compor("log({})", u)), "+",
+                        operacao(v, "*", operacao(du, "/", u)))
         return operacao(operacao(u, "^", v), "*", soma)
 
     # Regra da cadeia: (g(u))' = g'(u)*u'.
-    u = texto(no.args[0])
     du = derivar(no.args[0])
     if du == "0":
         return "0"
-    regras = {
-        "sin": f"cos({u})",
-        "cos": f"(-sin({u}))",
-        "tan": f"(1 / cos({u})^2)",
-        "sqrt": f"(1 / (2*sqrt({u})))",
-        "exp": f"exp({u})",
-        "log": f"(1 / ({u}))",
-        "abs": f"(({u}) / abs({u}))",
-    }
-    return operacao(regras[no.func.id], "*", du)
+    formato = REGRAS[no.func.id]
+    u = texto(no.args[0])
+    return operacao(_compor(formato, *((u,) * formato.count("{}"))), "*", du)
 
 
 def calcular_derivada(expressao):
-    texto = derivar(analisar(expressao))
-    return ler_funcao(texto), texto.replace("**", "^").replace("sin", "sen")
+    derivada = derivar(analisar(expressao))
+    try:
+        funcao = ler_funcao(derivada)
+    except LimiteExpressao as erro:
+        raise LimiteExpressao(ERRO_DERIVADA) from erro
+    return funcao, derivada.replace("**", "^").replace("sin", "sen")

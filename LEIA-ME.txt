@@ -1,0 +1,27 @@
+MÉTODOS NUMÉRICOS
+
+1. No Windows, clique com o botão direito no ZIP e escolha Extrair tudo.
+2. Entre na pasta Metodos Numericos e dê dois cliques em abrir_interface.bat.
+   Se o nome aparecer sem a extensão, procure por abrir_interface.
+3. Use a calculadora no navegador. Deixe a janela do terminal aberta
+   enquanto calcula e feche-a quando terminar.
+
+O pacote é para Windows 10 ou 11 de 64 bits. Ele já vem com tudo
+que precisa para rodar e funciona sem internet depois de baixado.
+
+Se o navegador não abrir, copie o endereço inteiro mostrado no terminal
+e cole no navegador. O trecho no fim do endereço libera a calculadora
+somente para essa sessão. Use o endereço novo ao reiniciar.
+
+Para começar, abra Exercícios e escolha o primeiro item de Bisseção.
+Clique em Ver resolução. A terceira aproximação é 0,625. Abra Tabela
+para consultar os passos. Em Exportar LaTeX, você pode baixar o
+arquivo .tex ou copiar seu código.
+
+Seus exercícios ficam em %LOCALAPPDATA%\MetodosNumericos.
+Para fazer uma cópia, feche a calculadora e copie exercicios.sqlite3
+dessa pasta. Extrair uma versão nova preserva os exercícios salvos.
+
+Se uma versão antiga guardou seus exercícios em meus_exercicios.json,
+copie esse arquivo para junto do abrir_interface.bat antes de abrir.
+A calculadora importa os exercícios e preserva o arquivo original.

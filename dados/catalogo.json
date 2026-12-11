@@ -1,0 +1,1406 @@
+{
+  "fonte": {
+    "autor": "Ranon de Souza Gomes",
+    "titulo": "Notas de Aula — Métodos Numéricos Aplicados",
+    "local": "Macapá",
+    "ano": 2026
+  },
+  "exercicios": {
+    "bissecao": [
+      {
+        "id": "acervo-bissecao-01",
+        "nome": "Exercício 1 · √x − cos(x) · p₃",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1",
+          "pagina_impressa": 12,
+          "pagina_no_pdf": [
+            13
+          ]
+        },
+        "enunciado_latex": "Use bisseção para determinar $p_3$ de $\\sqrt{x}-\\cos(x)=0$ no intervalo $[0;1]$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "sqrt(x) - cos(x)",
+          "a": "0",
+          "b": "1",
+          "criterio": "iteracoes",
+          "iteracoes": "3"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            0.625
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-bissecao-02",
+        "nome": "Exercício 2a · produto · [−2; 1,5]",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 2a",
+          "pagina_impressa": 12,
+          "pagina_no_pdf": [
+            13
+          ]
+        },
+        "enunciado_latex": "Use bisseção para determinar $p_3$ de $3(x+1)(x-\\frac{1}{2})(x-1)=0$ no intervalo $[-2;1,5]$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "3*(x+1)*(x-1/2)*(x-1)",
+          "a": "-2",
+          "b": "1.5",
+          "criterio": "iteracoes",
+          "iteracoes": "3"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            -0.6875
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-bissecao-03",
+        "nome": "Exercício 2b · produto · [−1,25; 2,5]",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 2b",
+          "pagina_impressa": 12,
+          "pagina_no_pdf": [
+            13
+          ]
+        },
+        "enunciado_latex": "Use bisseção para determinar $p_3$ de $3(x+1)(x-\\frac{1}{2})(x-1)=0$ no intervalo $[-1,25;2,5]$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "3*(x+1)*(x-1/2)*(x-1)",
+          "a": "-1.25",
+          "b": "2.5",
+          "criterio": "iteracoes",
+          "iteracoes": "3"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.09375
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-bissecao-04",
+        "nome": "Exercício 3a · x³ − 7x² + 14x − 6",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 3a",
+          "pagina_impressa": "12–13",
+          "pagina_no_pdf": [
+            13,
+            14
+          ]
+        },
+        "enunciado_latex": "Aproxime por bisseção uma raiz de $x^3-7x^2+14x-6=0$ em $[0;1]$, com tolerância $10^{-2}$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^3 - 7*x^2 + 14*x - 6",
+          "a": "0",
+          "b": "1",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            0.5859375
+          ],
+          "linhas_na_tabela": 7
+        }
+      },
+      {
+        "id": "acervo-bissecao-05",
+        "nome": "Exercício 3b · x³ − 7x² + 14x − 6",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 3b",
+          "pagina_impressa": "12–13",
+          "pagina_no_pdf": [
+            13,
+            14
+          ]
+        },
+        "enunciado_latex": "Aproxime por bisseção uma raiz de $x^3-7x^2+14x-6=0$ em $[1;3,2]$, com tolerância $10^{-2}$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^3 - 7*x^2 + 14*x - 6",
+          "a": "1",
+          "b": "3.2",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            3.0023437500000005
+          ],
+          "linhas_na_tabela": 8
+        }
+      },
+      {
+        "id": "acervo-bissecao-06",
+        "nome": "Exercício 3c · x³ − 7x² + 14x − 6",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 3c",
+          "pagina_impressa": "12–13",
+          "pagina_no_pdf": [
+            13,
+            14
+          ]
+        },
+        "enunciado_latex": "Aproxime por bisseção uma raiz de $x^3-7x^2+14x-6=0$ em $[3,2;4]$, com tolerância $10^{-2}$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^3 - 7*x^2 + 14*x - 6",
+          "a": "3.2",
+          "b": "4",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            3.41875
+          ],
+          "linhas_na_tabela": 7
+        }
+      },
+      {
+        "id": "acervo-bissecao-07",
+        "nome": "Exercício 4a · x⁴ − 2x³ − 4x² + 4x + 4",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 4a",
+          "pagina_impressa": 13,
+          "pagina_no_pdf": [
+            14
+          ]
+        },
+        "enunciado_latex": "Aproxime por bisseção uma raiz de $x^4-2x^3-4x^2+4x+4=0$ em $[-2;-1]$, com tolerância $10^{-2}$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^4 - 2*x^3 - 4*x^2 + 4*x + 4",
+          "a": "-2",
+          "b": "-1",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            -1.4140625
+          ],
+          "linhas_na_tabela": 7
+        }
+      },
+      {
+        "id": "acervo-bissecao-08",
+        "nome": "Exercício 4b · x⁴ − 2x³ − 4x² + 4x + 4",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 4b",
+          "pagina_impressa": 13,
+          "pagina_no_pdf": [
+            14
+          ]
+        },
+        "enunciado_latex": "Aproxime por bisseção uma raiz de $x^4-2x^3-4x^2+4x+4=0$ em $[0;2]$, com tolerância $10^{-2}$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^4 - 2*x^3 - 4*x^2 + 4*x + 4",
+          "a": "0",
+          "b": "2",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.4140625
+          ],
+          "linhas_na_tabela": 8
+        }
+      },
+      {
+        "id": "acervo-bissecao-09",
+        "nome": "Exercício 4c · x⁴ − 2x³ − 4x² + 4x + 4",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 4c",
+          "pagina_impressa": 13,
+          "pagina_no_pdf": [
+            14
+          ]
+        },
+        "enunciado_latex": "Aproxime por bisseção uma raiz de $x^4-2x^3-4x^2+4x+4=0$ em $[2;3]$, com tolerância $10^{-2}$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^4 - 2*x^3 - 4*x^2 + 4*x + 4",
+          "a": "2",
+          "b": "3",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            2.7265625
+          ],
+          "linhas_na_tabela": 7
+        }
+      },
+      {
+        "id": "acervo-bissecao-10",
+        "nome": "Exercício 4d · x⁴ − 2x³ − 4x² + 4x + 4",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 4d",
+          "pagina_impressa": 13,
+          "pagina_no_pdf": [
+            14
+          ]
+        },
+        "enunciado_latex": "Aproxime por bisseção uma raiz de $x^4-2x^3-4x^2+4x+4=0$ em $[-1;0]$, com tolerância $10^{-2}$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^4 - 2*x^3 - 4*x^2 + 4*x + 4",
+          "a": "-1",
+          "b": "0",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            -0.7265625
+          ],
+          "linhas_na_tabela": 7
+        }
+      },
+      {
+        "id": "acervo-bissecao-11",
+        "nome": "Exemplo resolvido · x³ + 4x² − 10",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exemplo resolvido",
+          "pagina_impressa": "11–12",
+          "pagina_no_pdf": [
+            12,
+            13
+          ]
+        },
+        "enunciado_latex": "Mostre que $x^3+4x^2-10=0$ tem uma raiz em $[1;2]$ e aproxime-a por bisseção com tolerância $0,002$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^3 + 4*x^2 - 10",
+          "a": "1",
+          "b": "2",
+          "criterio": "tolerancia",
+          "tolerancia": "0.002"
+        },
+        "observacao": "As notas também conferem o erro relativo entre aproximações. Neste exemplo, os dois critérios chegam a p₉.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.365234375
+          ],
+          "linhas_na_tabela": 9
+        }
+      }
+    ],
+    "newton": [
+      {
+        "id": "acervo-newton-01",
+        "nome": "Exercício 1a · x³ − 2x² − 5",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1a",
+          "pagina_impressa": 15,
+          "pagina_no_pdf": [
+            16
+          ]
+        },
+        "enunciado_latex": "Aproxime por Newton uma raiz de $x^3-2x^2-5=0$ no intervalo $[1;4]$. Use o ponto médio como $p_0$ e procure precisão de $10^{-4}$ ou calcule cinco iterações.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^3 - 2*x^2 - 5",
+          "p0": "(1+4)/2",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-4",
+          "iteracoes": "5"
+        },
+        "observacao": "O chute p₀ é o ponto médio de [1; 4]. As notas também permitem calcular até p₅.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            2.6906474480286153
+          ],
+          "linhas_na_tabela": 4
+        }
+      },
+      {
+        "id": "acervo-newton-02",
+        "nome": "Exercício 1b · x³ + 3x² − 1",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1b",
+          "pagina_impressa": 15,
+          "pagina_no_pdf": [
+            16
+          ]
+        },
+        "enunciado_latex": "Aproxime por Newton uma raiz de $x^3+3x^2-1=0$ no intervalo $[-3;-2]$. Use o ponto médio como $p_0$ e procure precisão de $10^{-4}$ ou calcule cinco iterações.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^3 + 3*x^2 - 1",
+          "p0": "(-3-2)/2",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-4",
+          "iteracoes": "5"
+        },
+        "observacao": "O chute p₀ é o ponto médio de [−3; −2]. As notas também permitem calcular até p₅.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            -2.879385241571822
+          ],
+          "linhas_na_tabela": 5
+        }
+      },
+      {
+        "id": "acervo-newton-03",
+        "nome": "Exercício 1c · x − cos(x)",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1c",
+          "pagina_impressa": 15,
+          "pagina_no_pdf": [
+            16
+          ]
+        },
+        "enunciado_latex": "Aproxime por Newton uma raiz de $x-\\cos(x)=0$ no intervalo $[0;\\pi/2]$. Use o ponto médio como $p_0$ e procure precisão de $10^{-4}$ ou calcule cinco iterações.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x - cos(x)",
+          "p0": "pi/4",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-4",
+          "iteracoes": "5"
+        },
+        "observacao": "O chute p₀ é o ponto médio de [0; π/2]. As notas também permitem calcular até p₅.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            0.739085133215161
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-newton-04",
+        "nome": "Exercício 1d · x − 0,8 − 0,2 sen(x)",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1d",
+          "pagina_impressa": 15,
+          "pagina_no_pdf": [
+            16
+          ]
+        },
+        "enunciado_latex": "Aproxime por Newton uma raiz de $x-0,8-0,2\\sin(x)=0$ no intervalo $[0;\\pi/2]$. Use o ponto médio como $p_0$ e procure precisão de $10^{-4}$ ou calcule cinco iterações.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x - 0.8 - 0.2*sin(x)",
+          "p0": "pi/4",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-4",
+          "iteracoes": "5"
+        },
+        "observacao": "O chute p₀ é o ponto médio de [0; π/2]. As notas também permitem calcular até p₅.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            0.9643338876952708
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-newton-05",
+        "nome": "Exercício 1e · eˣ + 2⁻ˣ + 2 cos(x) − 6",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1e",
+          "pagina_impressa": 15,
+          "pagina_no_pdf": [
+            16
+          ]
+        },
+        "enunciado_latex": "Aproxime por Newton uma raiz de $e^x+2^{-x}+2\\cos(x)-6=0$ no intervalo $[1;2]$. Use o ponto médio como $p_0$ e procure precisão de $10^{-4}$ ou calcule cinco iterações.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "exp(x) + 2^(-x) + 2*cos(x) - 6",
+          "p0": "(1+2)/2",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-4",
+          "iteracoes": "5"
+        },
+        "observacao": "O chute p₀ é o ponto médio de [1; 2]. As notas também permitem calcular até p₅.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.829383601933849
+          ],
+          "linhas_na_tabela": 5
+        }
+      },
+      {
+        "id": "acervo-newton-06",
+        "nome": "Exercício 1f · ln(x − 1) + cos(x − 1)",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1f",
+          "pagina_impressa": 15,
+          "pagina_no_pdf": [
+            16
+          ]
+        },
+        "enunciado_latex": "Aproxime por Newton uma raiz de $\\ln(x-1)+\\cos(x-1)=0$ no intervalo $[1,3;2]$. Use o ponto médio como $p_0$ e procure precisão de $10^{-4}$ ou calcule cinco iterações.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "ln(x-1) + cos(x-1)",
+          "p0": "(1.3+2)/2",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-4",
+          "iteracoes": "5"
+        },
+        "observacao": "O chute p₀ é o ponto médio de [1,3; 2]. As notas também permitem calcular até p₅.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.3977484759114591
+          ],
+          "linhas_na_tabela": 5
+        }
+      },
+      {
+        "id": "acervo-newton-07",
+        "nome": "Exemplo resolvido · cos(x) − x",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exemplo resolvido",
+          "pagina_impressa": "14–15",
+          "pagina_no_pdf": [
+            15,
+            16
+          ]
+        },
+        "enunciado_latex": "Aproxime por Newton a raiz de $\\cos(x)-x=0$, partindo de $p_0=\\frac{\\pi}{4}$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "cos(x) - x",
+          "p0": "pi/4",
+          "criterio": "iteracoes",
+          "iteracoes": "4"
+        },
+        "observacao": "A resolução das notas mostra as aproximações de p₁ a p₄.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            0.7390851332151606
+          ],
+          "linhas_na_tabela": 4
+        }
+      },
+      {
+        "id": "acervo-newton-08",
+        "nome": "Exemplo da calculadora · x² − 2",
+        "origem": {
+          "tipo": "exemplo_da_calculadora"
+        },
+        "enunciado_latex": "Aproxime por Newton a raiz positiva de $x^2-2=0$, partindo de $p_0=1$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "x^2 - 2",
+          "p0": "1",
+          "criterio": "tolerancia",
+          "tolerancia": "10^-6"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.4142135623730951
+          ],
+          "linhas_na_tabela": 5
+        }
+      }
+    ],
+    "euler": [
+      {
+        "id": "acervo-euler-01",
+        "nome": "Exercício 1a · y′ = te³ᵗ − 2y",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1a",
+          "pagina_impressa": 43,
+          "pagina_no_pdf": [
+            44
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Euler para $y'=te^{3t}-2y$, com $t\\in[0;1]$, $y(0)=0$ e passo $h=0,5$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "t*exp(3*t)-2*y",
+          "a": "0",
+          "b": "1",
+          "alfa": "0",
+          "h": "0.5"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.1204222675845161
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-euler-02",
+        "nome": "Exercício 1b · y′ = 1 + (t − y)²",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1b",
+          "pagina_impressa": 43,
+          "pagina_no_pdf": [
+            44
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Euler para $y'=1+(t-y)^2$, com $t\\in[2;3]$, $y(2)=1$ e passo $h=0,5$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "1+(t-y)^2",
+          "a": "2",
+          "b": "3",
+          "alfa": "1",
+          "h": "0.5"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            2.625
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-euler-03",
+        "nome": "Exercício 1c · y′ = 1 + y/t",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1c",
+          "pagina_impressa": 43,
+          "pagina_no_pdf": [
+            44
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Euler para $y'=1+\\frac{y}{t}$, com $t\\in[1;2]$, $y(1)=2$ e passo $h=0,25$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "1+y/t",
+          "a": "1",
+          "b": "2",
+          "alfa": "2",
+          "h": "0.25"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.269047619047619
+          ],
+          "linhas_na_tabela": 5
+        }
+      },
+      {
+        "id": "acervo-euler-04",
+        "nome": "Exercício 1d · y′ = cos(2t) + sen(3t)",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1d",
+          "pagina_impressa": 43,
+          "pagina_no_pdf": [
+            44
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Euler para $y'=\\cos(2t)+\\sin(3t)$, com $t\\in[0;1]$, $y(0)=1$ e passo $h=0,25$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "cos(2*t)+sen(3*t)",
+          "a": "0",
+          "b": "1",
+          "alfa": "1",
+          "h": "0.25"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            2.2364572532353817
+          ],
+          "linhas_na_tabela": 5
+        }
+      },
+      {
+        "id": "acervo-euler-05",
+        "nome": "Exercício 1e · y′ = eᵗ⁻ʸ",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1e",
+          "pagina_impressa": 43,
+          "pagina_no_pdf": [
+            44
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Euler para $y'=e^{t-y}$, com $t\\in[0;1]$, $y(0)=1$ e passo $h=0,5$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "exp(t-y)",
+          "a": "0",
+          "b": "1",
+          "alfa": "1",
+          "h": "0.5"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.436252215343503
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-euler-06",
+        "nome": "Exemplo · y′ = y − t² + 1",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exemplo resolvido",
+          "pagina_impressa": 42,
+          "pagina_no_pdf": [
+            43
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Euler para $y'=y-t^2+1$, com $t\\in[0;2]$, $y(0)=0,5$ e passo $h=0,5$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "y-t^2+1",
+          "a": "0",
+          "b": "2",
+          "alfa": "0.5",
+          "h": "0.5"
+        },
+        "observacao": "No exemplo impresso, w₃ aparece como 2,375. A conta dá 3,375, valor usado no passo seguinte das notas.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            4.4375
+          ],
+          "linhas_na_tabela": 5
+        }
+      },
+      {
+        "id": "acervo-euler-07",
+        "nome": "Exemplo da calculadora · y′ = y − t² + 1, h = 0,2",
+        "origem": {
+          "tipo": "exemplo_da_calculadora"
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Euler para $y'=y-t^2+1$, com $t\\in[0;2]$, $y(0)=0,5$ e passo $h=0,2$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "y - t^2 + 1",
+          "a": "0",
+          "b": "2",
+          "alfa": "0.5",
+          "h": "0.2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            4.865784504320001
+          ],
+          "linhas_na_tabela": 11
+        }
+      }
+    ],
+    "ponto_medio": [
+      {
+        "id": "acervo-ponto_medio-01",
+        "nome": "Exercício 1a · y′ = te³ᵗ − 2y",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1a",
+          "pagina_impressa": 47,
+          "pagina_no_pdf": [
+            48
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com Euler Modificado e Ponto Médio para $y'=te^{3t}-2y$, com $t\\in[0;1]$, $y(0)=0$ e passo $h=0,5$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Carregue o exercício correspondente no outro método para comparar as aproximações.",
+        "configuracao": {
+          "funcao": "t*exp(3*t)-2*y",
+          "a": "0",
+          "b": "1",
+          "alfa": "0",
+          "h": "0.5",
+          "exata": "t*exp(3*t)/5-exp(3*t)/25+exp(-2*t)/25"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            3.1300023058804816
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-ponto_medio-02",
+        "nome": "Exercício 1b · y′ = 1 + (t − y)²",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1b",
+          "pagina_impressa": 48,
+          "pagina_no_pdf": [
+            49
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com Euler Modificado e Ponto Médio para $y'=1+(t-y)^2$, com $t\\in[2;3]$, $y(2)=1$ e passo $h=0,5$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Carregue o exercício correspondente no outro método para comparar as aproximações.",
+        "configuracao": {
+          "funcao": "1+(t-y)^2",
+          "a": "2",
+          "b": "3",
+          "alfa": "1",
+          "h": "0.5",
+          "exata": "t+1/(1-t)"
+        },
+        "observacao": "A expressão 2t + 1/(1 − t) impressa neste item não satisfaz y(2) = 1. A comparação usa t + 1/(1 − t), que satisfaz a EDO e a condição inicial.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            2.4550638496875763
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-ponto_medio-03",
+        "nome": "Exercício 1c · y′ = 1 + y/t",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1c",
+          "pagina_impressa": 48,
+          "pagina_no_pdf": [
+            49
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com Euler Modificado e Ponto Médio para $y'=1+\\frac{y}{t}$, com $t\\in[1;2]$, $y(1)=2$ e passo $h=0,25$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Carregue o exercício correspondente no outro método para comparar as aproximações.",
+        "configuracao": {
+          "funcao": "1+y/t",
+          "a": "1",
+          "b": "2",
+          "alfa": "2",
+          "h": "0.25",
+          "exata": "t*ln(t)+2*t"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.382439782439782
+          ],
+          "linhas_na_tabela": 5
+        }
+      },
+      {
+        "id": "acervo-ponto_medio-04",
+        "nome": "Exemplo · y′ = y − t² + 1",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exemplo resolvido",
+          "pagina_impressa": "46–47",
+          "pagina_no_pdf": [
+            47,
+            48
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com Euler Modificado e Ponto Médio em dez passos para $y'=y-t^2+1$, com $t\\in[0;2]$, $y(0)=0,5$ e passo $h=0,2$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "y-t^2+1",
+          "a": "0",
+          "b": "2",
+          "alfa": "0.5",
+          "h": "0.2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.290369461236696
+          ],
+          "linhas_na_tabela": 11
+        }
+      }
+    ],
+    "euler_modificado": [
+      {
+        "id": "acervo-euler_modificado-01",
+        "nome": "Exercício 1a · y′ = te³ᵗ − 2y",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1a",
+          "pagina_impressa": 47,
+          "pagina_no_pdf": [
+            48
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com Euler Modificado e Ponto Médio para $y'=te^{3t}-2y$, com $t\\in[0;1]$, $y(0)=0$ e passo $h=0,5$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Carregue o exercício correspondente no outro método para comparar as aproximações.",
+        "configuracao": {
+          "funcao": "t*exp(3*t)-2*y",
+          "a": "0",
+          "b": "1",
+          "alfa": "0",
+          "h": "0.5",
+          "exata": "t*exp(3*t)/5-exp(3*t)/25+exp(-2*t)/25"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.301489797693046
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-euler_modificado-02",
+        "nome": "Exercício 1b · y′ = 1 + (t − y)²",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1b",
+          "pagina_impressa": 48,
+          "pagina_no_pdf": [
+            49
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com Euler Modificado e Ponto Médio para $y'=1+(t-y)^2$, com $t\\in[2;3]$, $y(2)=1$ e passo $h=0,5$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Carregue o exercício correspondente no outro método para comparar as aproximações.",
+        "configuracao": {
+          "funcao": "1+(t-y)^2",
+          "a": "2",
+          "b": "3",
+          "alfa": "1",
+          "h": "0.5",
+          "exata": "t+1/(1-t)"
+        },
+        "observacao": "A expressão 2t + 1/(1 − t) impressa neste item não satisfaz y(2) = 1. A comparação usa t + 1/(1 − t), que satisfaz a EDO e a condição inicial.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            2.481553077697754
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-euler_modificado-03",
+        "nome": "Exercício 1c · y′ = 1 + y/t",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1c",
+          "pagina_impressa": 48,
+          "pagina_no_pdf": [
+            49
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com Euler Modificado e Ponto Médio para $y'=1+\\frac{y}{t}$, com $t\\in[1;2]$, $y(1)=2$ e passo $h=0,25$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Carregue o exercício correspondente no outro método para comparar as aproximações.",
+        "configuracao": {
+          "funcao": "1+y/t",
+          "a": "1",
+          "b": "2",
+          "alfa": "2",
+          "h": "0.25",
+          "exata": "t*ln(t)+2*t"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.3728585600907035
+          ],
+          "linhas_na_tabela": 5
+        }
+      },
+      {
+        "id": "acervo-euler_modificado-04",
+        "nome": "Exemplo · y′ = y − t² + 1",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exemplo resolvido",
+          "pagina_impressa": "46–47",
+          "pagina_no_pdf": [
+            47,
+            48
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com Euler Modificado e Ponto Médio em dez passos para $y'=y-t^2+1$, com $t\\in[0;2]$, $y(0)=0,5$ e passo $h=0,2$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "y-t^2+1",
+          "a": "0",
+          "b": "2",
+          "alfa": "0.5",
+          "h": "0.2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.233054630187353
+          ],
+          "linhas_na_tabela": 11
+        }
+      }
+    ],
+    "rk4": [
+      {
+        "id": "acervo-rk4-01",
+        "nome": "Exercício 1a · y′ = te³ᵗ − 2y",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1a",
+          "pagina_impressa": 51,
+          "pagina_no_pdf": [
+            52
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Runge–Kutta de quarta ordem para $y'=te^{3t}-2y$, com $t\\in[0;1]$, $y(0)=0$ e passo $h=0,5$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "t*exp(3*t)-2*y",
+          "a": "0",
+          "b": "1",
+          "alfa": "0",
+          "h": "0.5",
+          "exata": "t*exp(3*t)/5-exp(3*t)/25+exp(-2*t)/25"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            3.3143117774778457
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-rk4-02",
+        "nome": "Exercício 1b · y′ = 1 + (t − y)²",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1b",
+          "pagina_impressa": 51,
+          "pagina_no_pdf": [
+            52
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Runge–Kutta de quarta ordem para $y'=1+(t-y)^2$, com $t\\in[2;3]$, $y(2)=1$ e passo $h=0,5$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "1+(t-y)^2",
+          "a": "2",
+          "b": "3",
+          "alfa": "1",
+          "h": "0.5",
+          "exata": "t+1/(1-t)"
+        },
+        "observacao": "A expressão 2t + 1/(1 − t) impressa neste item não satisfaz y(2) = 1. A comparação usa t + 1/(1 − t), que satisfaz a EDO e a condição inicial.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            2.4999711934261817
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-rk4-03",
+        "nome": "Exercício 1c · y′ = 1 + y/t",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1c",
+          "pagina_impressa": 51,
+          "pagina_no_pdf": [
+            52
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Runge–Kutta de quarta ordem para $y'=1+\\frac{y}{t}$, com $t\\in[1;2]$, $y(1)=2$ e passo $h=0,25$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "1+y/t",
+          "a": "1",
+          "b": "2",
+          "alfa": "2",
+          "h": "0.25",
+          "exata": "t*ln(t)+2*t"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.386242588808703
+          ],
+          "linhas_na_tabela": 5
+        }
+      },
+      {
+        "id": "acervo-rk4-04",
+        "nome": "Exercício 1d · y′ = eᵗ⁻ʸ",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1d",
+          "pagina_impressa": 51,
+          "pagina_no_pdf": [
+            52
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Runge–Kutta de quarta ordem para $y'=e^{t-y}$, com $t\\in[0;1]$, $y(0)=1$ e passo $h=0,5$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "exp(t-y)",
+          "a": "0",
+          "b": "1",
+          "alfa": "1",
+          "h": "0.5",
+          "exata": "ln(exp(t)+e-1)"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.4899212856902202
+          ],
+          "linhas_na_tabela": 3
+        }
+      },
+      {
+        "id": "acervo-rk4-05",
+        "nome": "Exercício 1e · y′ = (2 − 2ty)/(t² + 1)",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1e",
+          "pagina_impressa": 51,
+          "pagina_no_pdf": [
+            52
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Runge–Kutta de quarta ordem para $y'=\\frac{2-2ty}{t^2+1}$, com $t\\in[0;1]$, $y(0)=1$ e passo $h=0,1$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "(2-2*t*y)/(t^2+1)",
+          "a": "0",
+          "b": "1",
+          "alfa": "1",
+          "h": "0.1",
+          "exata": "(2*t+1)/(t^2+1)"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            1.499998300644713
+          ],
+          "linhas_na_tabela": 11
+        }
+      },
+      {
+        "id": "acervo-rk4-06",
+        "nome": "Exemplo · y′ = y − t² + 1",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exemplo resolvido",
+          "pagina_impressa": "49–50",
+          "pagina_no_pdf": [
+            50,
+            51
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução pelo método de Runge–Kutta de quarta ordem para $y'=y-t^2+1$, com $t\\in[0;2]$, $y(0)=0,5$ e passo $h=0,2$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "y-t^2+1",
+          "a": "0",
+          "b": "2",
+          "alfa": "0.5",
+          "h": "0.2"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.305363000692653
+          ],
+          "linhas_na_tabela": 11
+        }
+      }
+    ],
+    "sistemas": [
+      {
+        "id": "acervo-sistemas-01",
+        "nome": "Exemplo · EDO de segunda ordem",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exemplo resolvido",
+          "pagina_impressa": "52–53",
+          "pagina_no_pdf": [
+            53,
+            54
+          ]
+        },
+        "enunciado_latex": "Reescreva $y''-2y'+2y=e^{2t}\\sin(t)$ como um sistema de primeira ordem. Aproxime por Runge–Kutta em $[0;1]$, com $y(0)=-0,4$, $y'(0)=-0,6$ e $h=0,1$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Use y₁ = y e y₂ = y′. Insira uma expressão por linha.",
+        "configuracao": {
+          "funcao": "y2\nexp(2*t)*sin(t) - 2*y1 + 2*y2",
+          "a": "0",
+          "b": "1",
+          "alfa": "-0.4; -0.6",
+          "h": "0.1",
+          "exata": [
+            "exp(2*t)*(sin(t)-2*cos(t))/5",
+            "exp(2*t)*(4*sin(t)-3*cos(t))/5"
+          ]
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            -0.3533988604479721,
+            2.578766337154539
+          ],
+          "linhas_na_tabela": 11
+        }
+      },
+      {
+        "id": "acervo-sistemas-02",
+        "nome": "Exercício 1 · Sistema em u e v",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1",
+          "pagina_impressa": "53–54",
+          "pagina_no_pdf": [
+            54,
+            55
+          ]
+        },
+        "enunciado_latex": "Aproxime por Runge–Kutta as soluções de $u'=3u+2v-(2t^2+1)e^{2t}$ e $v'=4u+v+(t^2+2t-4)e^{2t}$ em $[0;1]$, com $u(0)=v(0)=1$ e $h=0,2$. Compare com as soluções exatas.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Use y₁ = u e y₂ = v. Insira uma expressão por linha.",
+        "configuracao": {
+          "funcao": "3*y1 + 2*y2 - (2*t^2 + 1)*exp(2*t)\n4*y1 + y2 + (t^2 + 2*t - 4)*exp(2*t)",
+          "a": "0",
+          "b": "1",
+          "alfa": "1; 1",
+          "h": "0.2",
+          "exata": [
+            "exp(2*t)+(exp(5*t)-exp(-t))/3",
+            "t^2*exp(2*t)+(exp(5*t)+2*exp(-t))/3"
+          ]
+        },
+        "observacao": "Use y₁ = u e y₂ = v. As soluções exatas para a comparação foram deduzidas do sistema e das condições iniciais.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            55.66118087544484,
+            56.030502959960906
+          ],
+          "linhas_na_tabela": 6
+        }
+      },
+      {
+        "id": "acervo-sistemas-03",
+        "nome": "Exercício 2 · EDO de segunda ordem",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 2",
+          "pagina_impressa": 54,
+          "pagina_no_pdf": [
+            55
+          ]
+        },
+        "enunciado_latex": "Use Runge–Kutta para aproximar a solução de $y''-2y'+y=te^t-t$ em $[0;1]$, com $y(0)=y'(0)=0$ e $h=0,1$. Compare com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Use y₁ = y e y₂ = y′. Insira uma expressão por linha.",
+        "configuracao": {
+          "funcao": "y2\n2*y2 - y1 + t*exp(t) - t",
+          "a": "0",
+          "b": "1",
+          "alfa": "0; 0",
+          "h": "0.1",
+          "exata": [
+            "t^3*exp(t)/6-t*exp(t)+2*exp(t)-t-2",
+            "exp(t)*(t^3/6+t^2/2-t+1)-1"
+          ]
+        },
+        "observacao": "Use y₁ = y e y₂ = y′. A solução exata de y₁ consta no enunciado. A expressão de y₂ é a derivada dessa solução.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            0.17132224174338928,
+            0.8121795200491422
+          ],
+          "linhas_na_tabela": 11
+        }
+      },
+      {
+        "id": "acervo-sistemas-04",
+        "nome": "Exemplo da calculadora · y₁′ = y₂, y₂′ = −y₁",
+        "origem": {
+          "tipo": "exemplo_da_calculadora"
+        },
+        "enunciado_latex": "Aproxime a solução do sistema $y_1'=y_2$ e $y_2'=-y_1$ em $[0;1]$, com $y_1(0)=0$, $y_2(0)=1$ e $h=0,1$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores.",
+        "configuracao": {
+          "funcao": "y2\n-y1",
+          "a": "0",
+          "b": "1",
+          "alfa": "0; 1",
+          "h": "0.1"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            0.8414704778002743,
+            0.540302967116884
+          ],
+          "linhas_na_tabela": 11
+        }
+      }
+    ],
+    "adams": [
+      {
+        "id": "acervo-adams-01",
+        "nome": "Exercício 1a · y′ = te³ᵗ − 2y",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1a",
+          "pagina_impressa": 56,
+          "pagina_no_pdf": [
+            57
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com os métodos de Adams–Bashforth, usando valores iniciais exatos para $y'=te^{3t}-2y$, com $t\\in[0;1]$, $y(0)=0$ e passo $h=0,2$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. A calculadora executa Adams–Bashforth de quarta ordem. As notas também apresentam as versões de dois e três passos.",
+        "configuracao": {
+          "funcao": "t*exp(3*t)-2*y",
+          "a": "0",
+          "b": "1",
+          "alfa": "0",
+          "h": "0.2",
+          "inicio": "exata",
+          "exata": "t*exp(3*t)/5-exp(3*t)/25+exp(-2*t)/25",
+          "iniciais": "exp(-0.4)/25; (exp(1.2)+exp(-0.8))/25; (2*exp(1.8)+exp(-1.2))/25"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            3.1461399699248234
+          ],
+          "linhas_na_tabela": 6
+        }
+      },
+      {
+        "id": "acervo-adams-02",
+        "nome": "Exercício 1b · y′ = 1 + (t − y)²",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1b",
+          "pagina_impressa": 56,
+          "pagina_no_pdf": [
+            57
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com os métodos de Adams–Bashforth, usando valores iniciais exatos para $y'=1+(t-y)^2$, com $t\\in[2;3]$, $y(2)=1$ e passo $h=0,2$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. A calculadora executa Adams–Bashforth de quarta ordem. As notas também apresentam as versões de dois e três passos.",
+        "configuracao": {
+          "funcao": "1+(t-y)^2",
+          "a": "2",
+          "b": "3",
+          "alfa": "1",
+          "h": "0.2",
+          "inicio": "exata",
+          "exata": "t+1/(1-t)",
+          "iniciais": "2.2+1/(1-2.2); 2.4+1/(1-2.4); 2.6+1/(1-2.6)"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            2.498030562889017
+          ],
+          "linhas_na_tabela": 6
+        }
+      },
+      {
+        "id": "acervo-adams-03",
+        "nome": "Exercício 1c · y′ = 1 + y/t",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exercício 1c",
+          "pagina_impressa": 56,
+          "pagina_no_pdf": [
+            57
+          ]
+        },
+        "enunciado_latex": "Aproxime a solução com os métodos de Adams–Bashforth, usando valores iniciais exatos para $y'=1+\\frac{y}{t}$, com $t\\in[1;2]$, $y(1)=2$ e passo $h=0,2$. Compare as aproximações com a solução exata.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. A calculadora executa Adams–Bashforth de quarta ordem. As notas também apresentam as versões de dois e três passos.",
+        "configuracao": {
+          "funcao": "1+y/t",
+          "a": "1",
+          "b": "2",
+          "alfa": "2",
+          "h": "0.2",
+          "inicio": "exata",
+          "exata": "t*ln(t)+2*t",
+          "iniciais": "1.2*ln(1.2)+2*1.2; 1.4*ln(1.4)+2*1.4; 1.6*ln(1.6)+2*1.6"
+        },
+        "observacao": null,
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.386645190857247
+          ],
+          "linhas_na_tabela": 6
+        }
+      },
+      {
+        "id": "acervo-adams-04",
+        "nome": "Exemplo · y′ = y − t² + 1",
+        "origem": {
+          "tipo": "notas_de_aula",
+          "item": "Exemplo resolvido",
+          "pagina_impressa": "55–56",
+          "pagina_no_pdf": [
+            56,
+            57
+          ]
+        },
+        "enunciado_latex": "Use Adams–Bashforth de quarta ordem para aproximar $y(0,8)$ e $y(1,0)$ na EDO $y'=y-t^2+1$, com $t\\in[0;2]$, $y(0)=0,5$ e $h=0,2$.",
+        "como_usar": "Carregue o exercício e clique em Calcular aproximação. Abra Resolução para acompanhar as etapas e Tabela para conferir os valores. Consulte t = 0,8 e t = 1,0 na tabela.",
+        "configuracao": {
+          "funcao": "y-t^2+1",
+          "a": "0",
+          "b": "2",
+          "alfa": "0.5",
+          "h": "0.2",
+          "inicio": "informar",
+          "iniciais": "0.8292933; 1.2140762; 1.6489220"
+        },
+        "observacao": "O exemplo usa os três valores anteriores de RK4 arredondados nas notas. Consulte na tabela as linhas t = 0,8 e t = 1,0.",
+        "resolucao_calculada": {
+          "resultado_final": [
+            5.307508086528716
+          ],
+          "linhas_na_tabela": 11,
+          "pontos_pedidos": {
+            "0.8": 2.127289219166667,
+            "1.0": 2.641053292118056
+          }
+        }
+      }
+    ]
+  }
+}

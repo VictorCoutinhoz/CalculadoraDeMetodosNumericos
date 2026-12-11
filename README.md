@@ -1,76 +1,88 @@
-# AV3 — Métodos Numéricos
+# Calculadora de Métodos Numéricos
 
-Calculadora em Python para resolver as questões da disciplina e acompanhar os resultados em tabelas.
+A Calculadora de Métodos Numéricos resolve exercícios no navegador e mostra como chegou ao resultado. Você pode acompanhar as contas, consultar a tabela e guardar seus exercícios com anotações.
 
-## Interface no navegador
+## Como abrir no Windows
 
-No Windows, dê dois cliques em **abrir_interface.bat**. Ou execute:
+O pacote é para computadores com **Windows 10 ou 11 de 64 bits**. Ele já vem com tudo que precisa para rodar. Depois de receber o ZIP, você pode usar a calculadora sem internet.
 
-```bash
-python interface.py
+1. Clique com o botão direito em **Metodos-Numericos-Windows-x64.zip** e escolha **Extrair tudo**.
+2. Entre na pasta **Metodos Numericos** que foi extraída e dê dois cliques em **abrir_interface.bat**. Se o Windows ocultar a extensão, procure por **abrir_interface**.
+3. Use a calculadora no navegador. Deixe a janela do terminal aberta enquanto calcula e feche-a quando terminar.
+
+**Se o navegador não abrir sozinho**, copie o endereço inteiro que aparece no terminal e cole na barra de endereços do seu navegador. Use o endereço novo ao reiniciar a calculadora. Ele libera o acesso à sessão local.
+
+## Primeiro cálculo
+
+1. Abra a aba **Exercícios** e selecione o primeiro exercício de **Bisseção**.
+2. Confira o enunciado e clique em **Ver resolução**. A terceira aproximação é **0,625**.
+3. Abra **Tabela** para ver o resultado de cada passo.
+
+No quadro, use **Próxima linha** para acompanhar uma conta por vez. Na tabela, o número de cada iteração abre a etapa correspondente.
+
+## Guardar e compartilhar seus cálculos
+
+- **Guardar um exercício.** Use **Salvar exercício** para guardar os dados, o enunciado e as anotações. Você também pode classificar o item como exemplo de aula, incluir uma referência ou guardar uma cópia. Abra **Meus exercícios** para retomar, editar ou excluir um item pessoal.
+- **Usar a tabela em uma planilha.** Na aba **Tabela**, clique em **Copiar tabela** e cole os valores na planilha.
+- **Levar a resolução para um documento LaTeX.** Em **Exportar LaTeX**, escolha o conteúdo e clique em **Baixar .tex** para salvar o arquivo ou em **Copiar código** para colar em um editor.
+
+Você pode escolher **Claro**, **Escuro** ou **Doutor** no menu **Tema**.
+
+<details>
+<summary>Como atualizar a calculadora ou fazer uma cópia dos exercícios</summary>
+
+Para atualizar, extraia o ZIP novo e abra o **abrir_interface.bat** da nova pasta. Os exercícios salvos continuam disponíveis.
+
+Se uma versão anterior salvou seus exercícios no arquivo `meus_exercicios.json`, copie esse arquivo para a mesma pasta do `abrir_interface.bat` antes de abrir a versão nova. A calculadora importa os itens para o banco SQLite e deixa o arquivo original disponível como cópia.
+
+Para fazer uma cópia de segurança, feche a janela do terminal, abra o Explorador de Arquivos e cole `%LOCALAPPDATA%\MetodosNumericos` na barra de endereços. Copie o arquivo `exercicios.sqlite3` para o local em que deseja guardar a cópia.
+
+</details>
+
+<details>
+<summary>Como digitar funções e fórmulas</summary>
+
+Na **Calculadora**, digite uma função como `sqrt(x) - cos(x)` ou escolha o formato **LaTeX** e use `\sqrt{x}-\cos(x)`. Para escrever uma fórmula dentro de um enunciado, coloque-a entre `$…$` ou em um bloco `\[…\]`.
+
+Para sistemas, escreva uma função por linha e separe as condições iniciais com ponto e vírgula. Nas equações diferenciais, escolha um passo que divida o intervalo em partes iguais. O limite comum é de 5.000 passos. Sistemas grandes e expressões mais complexas têm limites de custo adicionais. Se a calculadora pedir um cálculo menor, divida o intervalo ou reduza o número de passos.
+
+Em Adams–Bashforth, os valores iniciais `w₁`, `w₂` e `w₃` podem vir do Runge–Kutta de quarta ordem, da solução exata `y(t)` ou de valores digitados. Os exercícios 1a, 1b e 1c das notas já abrem com **Solução exata** selecionada.
+
+</details>
+
+## Executar a partir do código-fonte
+
+Os pacotes portáteis publicados ficam na [página de versões do projeto](https://github.com/VictorCoutinhoz/CalculadoraDeMetodosNumericos/releases). As instruções abaixo são para quem quer rodar ou modificar o código.
+
+Use [Python 3.9 ou superior](https://www.python.org/downloads/) com o módulo `sqlite3`. A interface exige um navegador atual. O servidor e os métodos usam a biblioteca padrão do Python. Você pode baixar o [ZIP do código-fonte](https://github.com/VictorCoutinhoz/CalculadoraDeMetodosNumericos/archive/refs/heads/main.zip) ou clonar com o Git.
+
+```sh
+git clone https://github.com/VictorCoutinhoz/CalculadoraDeMetodosNumericos.git
+cd CalculadoraDeMetodosNumericos
 ```
 
-A calculadora abre em **http://127.0.0.1:8765**. Mantenha o processo Python
-aberto enquanto usa a interface; `Ctrl+C` encerra o servidor. Não há dependências extras.
-Se a porta estiver ocupada, use `python interface.py --porta 8766`.
+| Sistema | Comando |
+| --- | --- |
+| Windows | `py -3 interface.py` |
+| macOS ou Linux | `python3 interface.py` |
 
-Selecione um dos oito métodos, cole a expressão e preencha os campos.
-As questões das *Notas de Aula – Métodos Numéricos Aplicados* estão no seletor
-**Abrir exercício** do método correspondente. Ao escolher um item, os campos são
-preenchidos. Nos métodos de raiz, você pode calcular
-uma iteração específica (como **p3**) ou usar uma tolerância (como **10^-2**).
-Uma raiz exata pode encerrar antes da iteração pedida. A tabela mostra o caminho do cálculo.
+No Windows, também é possível usar `abrir_interface.bat`. Se a porta estiver ocupada, acrescente `--porta 8766` ao comando. O argumento `--banco` seleciona um arquivo SQLite alternativo. Em macOS e Linux, a base padrão fica em `$XDG_DATA_HOME/MetodosNumericos` ou `~/.local/share/MetodosNumericos`.
 
-- Cole só a expressão: `sqrt(x)-cos(x)`, não o enunciado ou `f(x)=...=0`.
-- Também aceita `√x`, `x³`, `−` e produtos como `3(x+1)(x-1/2)(x-1)`.
-- Nos campos numéricos, `1,5` e `1.5` são aceitos. Nas funções, use ponto decimal.
-- Para sistemas, escreva uma função por linha com `t`, `y1`, `y2`, etc.
-  Separe os valores iniciais por ponto e vírgula: `0; 1`.
-- Nos métodos de EDO, `h` deve dividir o intervalo; a interface aceita até 5.000 passos.
-- Na aba **Resolução**, **Próxima linha** revela uma conta por vez e **Reproduzir**
-  apresenta as contas da etapa automaticamente. Na aba **Tabela**, o número
-  de cada iteração ou passo abre a etapa correspondente no quadro.
-- **Copiar tabela** copia os valores completos para colar em uma planilha.
+O argumento `--importar-exercicios "caminho/do/meus_exercicios.json"` permite importar os exercícios de uma pasta anterior sem mover o arquivo.
 
-### Salvar exercícios e exemplos
+### Usar no terminal
 
-Escolha o método e clique em **Novo exercício** ou parta de uma questão das notas.
-Preencha a função e os dados do cálculo. Em **Salvar exercício**, dê um nome e
-confira os valores antes de confirmar. Na bisseção, por exemplo, ficam guardados
-o intervalo e o critério escolhido (iteração ou tolerância com limite de iterações).
-Você também pode classificar o item como exemplo de aula e incluir uma referência ou observação.
+Execute `py -3 main.py` no Windows ou `python3 main.py` no macOS ou Linux. O menu apresenta os oito métodos e imprime as iterações.
 
-Os itens pessoais aparecem em **Abrir exercício** em qualquer método. Ao escolher
-um deles, a calculadora abre o método correspondente com os valores salvos.
-Use **Salvar alterações** para atualizar o original ou **Salvar uma cópia** para
-comparar outra configuração depois. **Excluir** aparece ao abrir um item pessoal.
+### Gerar o ZIP portátil para distribuição
 
-Os itens ficam em `meus_exercicios.json`, na pasta do projeto. Para guardar uma
-cópia ou levar os exercícios para outro computador, copie esse arquivo. Ele não
-vai para o Git.
+Com o PowerShell 7 no Windows, execute `pwsh -NoProfile -File scripts/empacotar-windows.ps1`. O script confere o SHA-256 do pacote oficial do Python 3.15.3 e as assinaturas dos binários do Python e do SQLite antes de gerar `dist/Metodos-Numericos-Windows-x64.zip`. A versão de SQLite incluída e verificada é 3.53.4. Use `-PythonZip` para fornecer uma cópia local do runtime oficial e gerar o pacote offline.
 
-### Valores iniciais do Adams-Bashforth
+## Origem e implementação
 
-O seletor **Valores iniciais · w₁, w₂, w₃** define de onde vêm os três valores
-que o método precisa além de `w0`:
+O projeto nasceu de um trabalho da disciplina de Métodos Numéricos. A interface foi criada para acompanhar a aplicação dos algoritmos, conferir as contas e consultar as aproximações em cada etapa.
 
-- **Runge-Kutta 4:** três passos de RK4, como é feito quando não há outra fonte.
-- **Solução exata:** `w1 = y(a+h)`, `w2 = y(a+2h)` e `w3 = y(a+3h)`, usando o
-  campo **Solução exata · y(t)**. É o que os exercícios 1a, 1b e 1c pedem.
-- **Informar:** valores digitados, separados por ponto e vírgula.
-
-Com a solução exata preenchida, a tabela mostra `y(t)` e o erro de cada passo
-em qualquer um dos três modos. Assim dá para comparar os inícios.
-
-## Executar no terminal
-
-Com **Python 3.9+**, na pasta do projeto:
-
-```bash
-python main.py
-```
-
-Escolha um método e informe os dados. Não é necessário instalar bibliotecas.
+Os métodos e o processamento de expressões usam **Python**. A interface usa **HTML, CSS e JavaScript**, com **MathML** para exibir a notação matemática. O servidor usa `http.server`, escuta apenas em loopback e registra no terminal as requisições da interface. Os exercícios e as observações são armazenados em **SQLite**. O acervo inicial inclui 45 itens adaptados das *Notas de Aula — Métodos Numéricos Aplicados*, de Ranon de Souza Gomes (Macapá, 2026), e três exemplos do projeto.
 
 ## Métodos
 
@@ -354,7 +366,7 @@ por Adams-Bashforth ocorre em `t = 0.8`, com **y(0.8) ≈ 2.1272892**.
 - Potências: `x^2` ou `x**2`. Tolerância: `10^-4`.
 - Funções: `sen(x)`, `cos(x)`, `tan(x)`, `sqrt(x)`, `exp(x)`, `ln(x)` e `abs(x)`. Ângulos em radianos.
 - Newton aceita um chute ou intervalo; o intervalo usa o ponto médio como chute.
-- Nas EDOs, `h` deve dividir o intervalo em partes iguais. Adams-Bashforth exige pelo menos quatro passos e aceita `w1,w2,w3` informados ou calculados com RK4.
+- Nas EDOs, `h` deve dividir o intervalo em partes iguais. Adams-Bashforth exige pelo menos quatro passos.
 
 ## Organização
 
@@ -363,4 +375,7 @@ por Adams-Bashforth ocorre em `t = 0.8`, com **y(0.8) ≈ 2.1272892**.
 - **[expressoes/](expressoes/)** — leitura de funções e regras de derivação programadas no projeto.
 - **[interface.py](interface.py)** — servidor local da interface.
 - **[calculadora.py](calculadora.py)** — valida os campos e chama os métodos existentes.
-- **[web/](web/)** — formulário, estilos e tabela no navegador.
+- **[web/](web/)** — interface, prévia matemática, quadro animado e tabelas.
+- **[exercicios.py](exercicios.py)** — catálogo SQLite, migrações e cadastro.
+- **[dados/catalogo.json](dados/catalogo.json)** — exercícios e enunciados da primeira importação.
+- **[scripts/empacotar-windows.ps1](scripts/empacotar-windows.ps1)** — geração do ZIP portátil.

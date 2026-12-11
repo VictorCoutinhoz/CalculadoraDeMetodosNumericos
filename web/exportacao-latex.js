@@ -1,0 +1,476 @@
+"use strict";
+
+const letrasGregasLatex = {
+  α: "\\alpha", β: "\\beta", γ: "\\gamma", δ: "\\delta", ε: "\\varepsilon", θ: "\\theta",
+  λ: "\\lambda", μ: "\\mu", π: "\\pi", ρ: "\\rho", σ: "\\sigma", φ: "\\varphi", ω: "\\omega",
+  Γ: "\\Gamma", Δ: "\\Delta", Θ: "\\Theta", Λ: "\\Lambda", Σ: "\\Sigma", Φ: "\\Phi", Ω: "\\Omega",
+};
+const simbolosExportacaoLatex = {
+  ...letrasGregasLatex, "−": "-", "·": "\\cdot", "×": "\\times", "÷": "\\div", "√": "\\surd",
+  "±": "\\pm", "≈": "\\approx", "≠": "\\neq", "≤": "\\leq", "≥": "\\geq", "∞": "\\infty",
+  "∈": "\\in", "∉": "\\notin", "∂": "\\partial", "′": "\\prime",
+};
+const indicesSubLatex = "₀₁₂₃₄₅₆₇₈₉₋";
+const indicesSupLatex = "⁰¹²³⁴⁵⁶⁷⁸⁹⁻";
+
+function escaparTextoLatex(valor) {
+  const escapes = {
+    "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", "$": "\\$", "&": "\\&", "#": "\\#",
+    "%": "\\%", "_": "\\_", "^": "\\textasciicircum{}", "~": "\\textasciitilde{}", "\"": "\\textquotedbl{}",
+    "–": "\\textendash{}", "—": "\\textemdash{}", "…": "\\ldots{}", "·": "\\textperiodcentered{}",
+  };
+  return String(valor ?? "").normalize("NFC").replace(/\r\n?/g, "\n").replace(
+    /[₀-₉₋]+|[⁰¹²³⁴-⁹⁻]+|./gu, (trecho) => {
+      const indices = indicesSubLatex.includes(trecho[0]) ? indicesSubLatex
+        : indicesSupLatex.includes(trecho[0]) ? indicesSupLatex : "";
+      if (indices) {
+        const digitos = Array.from(trecho, (letra) => "0123456789-"[indices.indexOf(letra)]).join("");
+        return "\\ensuremath{{}" + (indices === indicesSubLatex ? "_" : "^") + "{" + digitos + "}}";
+      }
+      if (escapes[trecho]) return escapes[trecho];
+      if (simbolosExportacaoLatex[trecho]) return "\\ensuremath{" + simbolosExportacaoLatex[trecho] + "}";
+      if (/^[\t\x20-\x7e\u00a0-\u00ff‘’“”]$/u.test(trecho)) return trecho;
+      return "\\texttt{U+" + trecho.codePointAt(0).toString(16).toUpperCase() + "}";
+    }
+  );
+}
+
+function numeroEmLatex(texto) {
+  const [base, expoente] = String(texto).toLowerCase().replace("−", "-").split("e");
+  const mantissa = base.replace(".", "{,}");
+  return expoente === undefined ? mantissa : mantissa + "\\cdot 10^{" + Number(expoente) + "}";
+}
+
+function numeroParaExportar(valor) {
+  if (valor === 0) return "0";
+  const modulo = Math.abs(valor);
+  return modulo < 1e-6 || modulo >= 1e10 ? Number(valor.toPrecision(7)).toExponential()
+    : Number(valor.toPrecision(11)).toString();
+}
+
+function grupoQuadroLatex(no, semParenteses = false) {
+  if (typeof no === "string") return no;
+  return semParenteses ? no.grupo : "\\left(" + no.grupo + "\\right)";
+}
+
+const renderizarQuadroLatex = {
+  grupo: (conteudo) => ({grupo: grupoQuadroLatex(conteudo)}),
+  numero: numeroEmLatex,
+  simbolo(nome) {
+    if (nome.endsWith("′")) return this.simbolo(nome.slice(0, -1)) + "^{\\prime}";
+    const variavel = nome.match(/^([fpkwyt])(\d+)$/);
+    if (variavel) return variavel[1] + "_{" + variavel[2] + "}";
+    if (nome === "pi") return "\\pi ";
+    if (/^[a-z]$/i.test(nome)) return nome;
+    return "\\mathrm{" + escaparTextoLatex(nome) + "}";
+  },
+  chamada(nome, argumentos) {
+    const primeiro = grupoQuadroLatex(argumentos[0], true);
+    if (argumentos.length === 1) {
+      if (nome === "sqrt") return "\\sqrt{" + primeiro + "}";
+      if (nome === "exp") return "e^{" + primeiro + "}";
+      if (nome === "abs") return "\\left|" + primeiro + "\\right|";
+    }
+    const funcao = {sin: "\\sin", sen: "\\operatorname{sen}", cos: "\\cos", tan: "\\tan", log: "\\ln", ln: "\\ln"};
+    return (funcao[nome] ?? this.simbolo(nome)) + "(" + argumentos.map((arg) => grupoQuadroLatex(arg)).join(", ") + ")";
+  },
+  indice(simbolo, indice) {
+    const base = grupoQuadroLatex(simbolo);
+    return (base.includes("_") ? "{" + base + "}" : base) + "_{" + grupoQuadroLatex(indice, true) + "}";
+  },
+  unario(operador, termo) {
+    return (operador === "−" ? "-" : operador) + grupoQuadroLatex(termo);
+  },
+  binario(operador, esquerda, direita) {
+    if (operador === "/") {
+      return "\\frac{" + grupoQuadroLatex(esquerda, true) + "}{" + grupoQuadroLatex(direita, true) + "}";
+    }
+    if (operador === "^") return "{" + grupoQuadroLatex(esquerda) + "}^{" + grupoQuadroLatex(direita, true) + "}";
+    const entre = {"−": " - ", "·": " \\cdot ", "+": " + "};
+    return grupoQuadroLatex(esquerda) + entre[operador] + grupoQuadroLatex(direita);
+  },
+};
+
+function expressaoEmLatex(texto) {
+  try {
+    return grupoQuadroLatex(expressaoDoQuadro(texto, renderizarQuadroLatex));
+  } catch (erro) {
+    if (!(erro instanceof SyntaxError) && !(erro instanceof RangeError)) throw erro;
+    return "\\text{" + escaparTextoLatex(texto) + "}";
+  }
+}
+
+function contasEmLatex(linhas) {
+  const blocos = [];
+  let equacoes = [];
+  let esquerdaAnterior = "";
+  const nota = " (valor inicial informado)";
+  const operadores = {"=": " = ", "≈": "\\approx ", "·": "\\qquad "};
+
+  function fecharEquacoes() {
+    if (!equacoes.length) return;
+    blocos.push("\\begin{align*}", equacoes.join(" \\\\\n"), "\\end{align*}");
+    equacoes = [];
+    esquerdaAnterior = "";
+  }
+
+  for (const linha of linhas) {
+    if (!/[=≈]/.test(linha)) {
+      fecharEquacoes();
+      blocos.push(escaparTextoLatex(linha), "");
+      continue;
+    }
+    const temNota = linha.endsWith(nota);
+    const conta = temNota ? linha.slice(0, -nota.length) : linha;
+    const [inicio, operador, ...restante] = conta.split(/(\s·\s|[=≈])/);
+    const esquerda = inicio.trim();
+    const repetir = operador === "≈" && esquerda === esquerdaAnterior;
+    const direita = restante.map(parte => operadores[parte.trim()] ?? expressaoEmLatex(parte.trim())).join("");
+    const relacao = operador === "=" ? "= " : operadores[operador.trim()];
+    const observacao = temNota ? "\\quad\\text{(valor inicial informado)}" : "";
+    equacoes.push("  " + (repetir ? "" : expressaoEmLatex(esquerda) + " ") + "&" + relacao + direita + observacao);
+    esquerdaAnterior = esquerda;
+  }
+  fecharEquacoes();
+  return blocos;
+}
+
+const macrosMathLatex = new Set((
+  "sin cos tan cot sec csc arcsin arccos arctan ln log exp min max lim " +
+  "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho varrho " +
+  "sigma varsigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega " +
+  "cdot times div pm mp approx equiv neq ne leq le geq ge in notin subset subseteq supset supseteq cup cap " +
+  "infty partial nabla sum prod int iint oint sqrt prime ldots cdots dots to rightarrow leftarrow " +
+  "langle rangle lvert rvert lVert rVert vert Vert quad qquad dfrac tfrac frac mathrm mathit mathbf mathbb " +
+  "operatorname overline underline hat bar vec dot ddot binom"
+).split(/\s+/));
+const macrosComGruposLatex = {
+  frac: 2, dfrac: 2, tfrac: 2, binom: 2, sqrt: 1, mathrm: 1, mathit: 1, mathbf: 1, mathbb: 1,
+  operatorname: 1, overline: 1, underline: 1, hat: 1, bar: 1, vec: 1, dot: 1, ddot: 1,
+};
+
+function sanearFormulaLatex(texto) {
+  const tokens = texto.match(/\\(?:[a-zA-Z]+|.)|\s+|./gsu) ?? [];
+  let i = 0;
+  const falhar = () => { throw new SyntaxError("Notação matemática fora do subconjunto de exportação."); };
+
+  function pularEspacos() {
+    while (tokens[i] && /^\s/.test(tokens[i])) i++;
+  }
+
+  function iniciar(esperado) {
+    pularEspacos();
+    if (tokens[i++] !== esperado) falhar();
+  }
+
+  function grupo(final, nivel) {
+    if (nivel > 64) falhar();
+    let saida = "";
+    let base = false;
+    let sobrescrito = false;
+    let subscrito = false;
+    while (i < tokens.length && tokens[i] !== final) {
+      const token = tokens[i];
+      if (/^\s/.test(token)) {
+        i++;
+        saida += " ";
+      } else if (token === "^" || token === "_") {
+        if (!base || (token === "^" ? sobrescrito : subscrito)) falhar();
+        if (token === "^") sobrescrito = true;
+        else subscrito = true;
+        i++;
+        pularEspacos();
+        saida += token + "{" + atomo(nivel + 1) + "}";
+      } else {
+        if ((token === "'" || token === "′") && sobrescrito && !saida.endsWith("'")) falhar();
+        saida += atomo(nivel + 1);
+        base = true;
+        sobrescrito = saida.endsWith("'");
+        subscrito = false;
+      }
+    }
+    if (final) iniciar(final);
+    return saida;
+  }
+
+  function atomo(nivel) {
+    if (nivel > 64) falhar();
+    const token = tokens[i++];
+    if (token === "{") return "{" + grupo("}", nivel) + "}";
+    if (token && /^[a-z0-9.,:;?!+*/=|<>()\[\]'-]$/i.test(token)) return token;
+    if (token === "′") return "'";
+    if (Object.hasOwn(simbolosExportacaoLatex, token)) return simbolosExportacaoLatex[token] + " ";
+    if (/^\\[{}%$#_&!,;: ]$/.test(token ?? "")) return token;
+    if (token === "\\|") return "\\Vert ";
+    if (token === "\\sen" || token === "\\abs") return "\\operatorname{" + token.slice(1) + "}";
+    if (token === "\\left" || token === "\\right") {
+      // Delimitadores fixos mantêm o símbolo mesmo em pares incompletos, sem afetar o restante do documento.
+      pularEspacos();
+      const delimitador = tokens[i++];
+      if (delimitador === ".") return "";
+      if (/^[()[\]|]$/.test(delimitador ?? "") || /^\\(?:[{}|]|langle|rangle|lvert|rvert|lVert|rVert)$/.test(delimitador ?? "")) {
+        return delimitador + (/^\\[a-z]/.test(delimitador) ? " " : "");
+      }
+      falhar();
+    }
+    const comando = token?.slice(1);
+    if (!token?.startsWith("\\") || !macrosMathLatex.has(comando)) falhar();
+    let saida = token;
+    const obrigatorios = Object.hasOwn(macrosComGruposLatex, comando) ? macrosComGruposLatex[comando] : 0;
+    if (comando === "sqrt" && tokens[i] === "[") {
+      i++;
+      saida += "[" + grupo("]", nivel) + "]";
+    }
+    for (let n = 0; n < obrigatorios; n++) {
+      iniciar("{");
+      saida += "{" + grupo("}", nivel) + "}";
+    }
+    return saida + (obrigatorios || saida.endsWith("]") ? "" : " ");
+  }
+
+  return grupo(null, 0);
+}
+
+function enunciadoEmLatex(texto) {
+  return separarTrechosLatex(texto).map((trecho) => {
+    if (!trecho.matematico) return escaparTextoLatex(trecho.texto);
+    try {
+      const formula = sanearFormulaLatex(trecho.texto);
+      return trecho.bloco ? "\n\\[\n" + formula + "\n\\]\n" : "\\(" + formula + "\\)";
+    } catch (erro) {
+      if (!(erro instanceof SyntaxError)) throw erro;
+      return escaparTextoLatex(trecho.original);
+    }
+  }).join("");
+}
+
+const titulosExportacaoLatex = {
+  bissecao: "Bisseção", newton: "Newton", euler: "Euler", ponto_medio: "Ponto médio",
+  euler_modificado: "Euler modificado", rk4: "Runge-Kutta de quarta ordem",
+  sistemas: "Runge-Kutta para sistemas", adams: "Adams-Bashforth de quarta ordem",
+};
+
+function referenciaEmLatex(exercicio, incluirItem) {
+  const origem = exercicio.origem;
+  if (origem?.tipo === "exemplo_da_calculadora") return "Exemplo da calculadora";
+  if (origem?.tipo === "pessoal") return escaparTextoLatex(exercicio.referencia ?? "");
+  const fonte = exercicio.fonte ?? origem?.fonte;
+  const partes = [fonte?.autor, fonte?.titulo, fonte?.local, fonte?.ano];
+  if (incluirItem) partes.push(origem?.item);
+  const pagina = origem?.pagina_impressa ?? exercicio.pagina;
+  const referencia = partes.filter(Boolean).map(escaparTextoLatex);
+  if (pagina) referencia.push("p.~" + escaparTextoLatex(pagina));
+  return referencia.join(", ");
+}
+
+function valoresUsadosEmLatex(resultado, dados, chave) {
+  const detalhes = resultado.detalhes ?? {};
+  const expressoes = resultado.quadro?.expressoes ?? String(resultado.expressao ?? dados.funcao ?? "").split(/\r?\n/);
+  const funcao = chave === "sistemas"
+    ? expressoes.map((texto, i) => "\\(f_{" + (i + 1) + "} = " + expressaoEmLatex(texto) + "\\)").join("\\par\n    ")
+    : "\\(" + (chave === "bissecao" || chave === "newton" ? "f(x) = " : "f(t,y) = ") + expressaoEmLatex(expressoes[0]) + "\\)";
+  const campos = [[chave === "sistemas" ? "Funções" : "Função", funcao]];
+  if (chave === "newton" && expressoes[1]) campos.push(["Derivada", "\\(f'(x) = " + expressaoEmLatex(expressoes[1]) + "\\)"]);
+  const campo = (titulo, valor) => {
+    if (valor === undefined || valor === null || valor === "") return;
+    const itens = Array.isArray(valor) ? valor : [valor];
+    campos.push([titulo, itens.map((item) => {
+      const formula = typeof item === "number" ? numeroEmLatex(numeroParaExportar(item))
+        : expressaoEmLatex(String(item).replace(/(\d),(\d)/g, "$1.$2"));
+      return "\\(" + formula + "\\)";
+    }).join("; ")]);
+  };
+  const lista = (texto) => typeof texto === "string" ? texto.split(texto.includes(";") ? ";" : ",") : texto;
+  if (chave === "newton") campo("Aproximação inicial", resultado.linhas[0]?.[1] ?? resultado.resultado[0]);
+  if (chave !== "newton") {
+    campo("Limite inferior", detalhes.intervalo?.[0] ?? dados.a);
+    campo("Limite superior", detalhes.intervalo?.[1] ?? dados.b);
+  }
+  if (chave === "bissecao" || chave === "newton") {
+    const criterio = detalhes.criterio ?? dados.criterio;
+    if (criterio === "iteracoes") campo("Iterações solicitadas", detalhes.solicitadas ?? dados.iteracoes);
+    else {
+      campo("Tolerância", detalhes.tolerancia ?? dados.tolerancia);
+      campo("Limite de iterações", detalhes.solicitadas ?? dados.limite);
+    }
+  } else {
+    campo("Tamanho do passo", detalhes.h ?? resultado.h ?? dados.h);
+    campo("Condição inicial", resultado.linhas[0]?.slice(2));
+    if (chave === "adams") {
+      const inicio = detalhes.inicio ?? resultado.inicio ?? dados.inicio ?? (dados.iniciais ? "informar" : "rk4");
+      const nomes = {rk4: "Runge-Kutta de 4ª ordem", exata: "Solução exata", informar: "Valores informados"};
+      if (nomes[inicio]) campos.push(["Inicialização de Adams", nomes[inicio]]);
+      if (inicio === "informar" && dados.iniciais) campo("Valores iniciais informados", lista(dados.iniciais));
+    }
+    if (dados.exata) campo("Solução exata de referência", dados.exata);
+  }
+  return campos.map(([titulo, valor]) => "\\item[" + titulo + "] " + valor);
+}
+
+const colunasExportacaoLatex = {
+  "p anterior": "p_{i-1}", "pᵢ": "p_i", "f(pᵢ)": "f(p_i)", "(b − a)/2": "\\frac{b-a}{2}",
+  "|pᵢ − pᵢ₋₁|": "\\lvert p_i-p_{i-1}\\rvert", "y ≈ w": "y\\approx w",
+};
+
+function gruposDaTabelaEmLatex(resultado, raiz) {
+  const colunas = resultado.colunas.map((coluna, indice) => ({
+    cabecalho: coluna === "i" ? "\\textbf{" + (raiz ? "Iteração" : "Passo") + "}"
+      : "\\(" + (colunasExportacaoLatex[coluna] ?? expressaoEmLatex(coluna)) + "\\)",
+    valor: (linha) => linha[indice],
+  }));
+  const fixas = colunas.slice(0, 2);
+  const exatos = resultado.valores_exatos;
+  if (exatos) return colunas.slice(2).map((coluna, i) => [
+    ...fixas, coluna,
+    {cabecalho: "\\textbf{Valor exato}", valor: (_, indice) => exatos[indice][i]},
+    {cabecalho: "\\textbf{Erro absoluto}", valor: (linha, indice) => Math.abs(linha[i + 2] - exatos[indice][i])},
+  ]);
+  if (colunas.length <= 6) return [colunas];
+
+  const grupos = [];
+  for (let inicio = 2; inicio < colunas.length; inicio += 4) {
+    grupos.push([...fixas, ...colunas.slice(inicio, inicio + 4)]);
+  }
+  return grupos;
+}
+
+async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "ambos", escopo = "todos", passo, progresso}) {
+  const chave = dados.metodo ?? resultado.metodo;
+  const titulo = titulosExportacaoLatex[chave] ?? resultado.metodo;
+  const raiz = chave === "bissecao" || chave === "newton";
+  const sistema = chave === "sistemas";
+  const tabela = modo === "tabela" || modo === "ambos";
+  const resolucao = modo === "resolucao" || modo === "ambos";
+  const {linhas, colunas} = resultado;
+  const indices = linhas.length ? linhas.map((_, indice) => indice) : [-1];
+  const atual = Number.isInteger(passo) && indices.includes(passo) ? passo : indices.at(-1);
+  const passos = !resolucao ? [] : escopo === "atual" ? [atual] : indices;
+  const componentes = sistema ? resultado.quadro?.expressoes.length ?? colunas.length - 2 : 1;
+  const grupos = tabela ? gruposDaTabelaEmLatex(resultado, raiz) : [];
+  const total = linhas.length * grupos.length + passos.length * componentes;
+  let feitos = 0;
+  let ultimoProgresso = 0;
+  async function pausarLote() {
+    const percentual = Math.floor((100 * feitos) / total);
+    if (percentual > ultimoProgresso) progresso?.(percentual);
+    ultimoProgresso = percentual;
+    await new Promise((continuar) => setTimeout(continuar, 0));
+  }
+
+  progresso?.(0);
+  const partes = [
+    "% Métodos Numéricos",
+    "\\documentclass[11pt,a4paper,fleqn]{article}",
+    "",
+    "% Idioma, fórmulas e tabela",
+    "\\usepackage[T1]{fontenc}",
+    "\\usepackage[utf8]{inputenc}",
+    "\\usepackage[brazil]{babel}",
+    "\\usepackage{amsmath,amssymb}",
+    "\\usepackage{booktabs,longtable}",
+    "\\usepackage{xcolor,titlesec}",
+    "\\usepackage[margin=22mm]{geometry}",
+    "",
+    "% Apresentação",
+    "\\definecolor{AzulCalculo}{HTML}{153E76}",
+    "\\titleformat{\\section}{\\large\\sffamily\\bfseries\\color{AzulCalculo}}{}{0pt}{}",
+    "\\titleformat{\\subsection}{\\normalsize\\sffamily\\bfseries}{}{0pt}{}",
+    "\\titlespacing*{\\section}{0pt}{1.4ex}{0.65ex}",
+    "\\titlespacing*{\\subsection}{0pt}{1ex}{0.4ex}",
+    "\\setlength{\\parindent}{0pt}",
+    "\\setlength{\\emergencystretch}{2em}",
+    "\\setlength{\\mathindent}{1em}",
+    "\\setlength{\\jot}{2pt}",
+    "\\setlength{\\LTpre}{4pt}",
+    "\\setlength{\\LTpost}{4pt}",
+    "",
+    "\\begin{document}",
+    "\\setlength{\\abovedisplayskip}{5pt plus 2pt}",
+    "\\setlength{\\belowdisplayskip}{5pt plus 2pt}",
+    "\\setlength{\\abovedisplayshortskip}{3pt plus 2pt}",
+    "\\setlength{\\belowdisplayshortskip}{4pt plus 2pt}",
+    "",
+    "{\\sffamily\\bfseries\\LARGE\\color{AzulCalculo} " + escaparTextoLatex(titulo) + "\\par}",
+    "",
+  ];
+
+  if (exercicio) {
+    const nome = exercicio.id?.startsWith("acervo-") && exercicio.enunciado_latex
+      ? exercicio.origem?.item ?? exercicio.nome
+      : exercicio.nome ?? exercicio.titulo;
+    partes.push("% Enunciado e referência", "\\section*{Enunciado}", "");
+    if (nome) partes.push("\\textbf{" + escaparTextoLatex(String(nome).replace(/\s+/g, " ")) + "}\\par", "\\smallskip");
+    if (exercicio.enunciado_latex) partes.push(enunciadoEmLatex(exercicio.enunciado_latex), "");
+    const fonte = referenciaEmLatex(exercicio, nome !== exercicio.origem?.item);
+    if (fonte) partes.push("{\\small\\textit{Referência.} " + fonte + ".\\par}", "");
+    const nota = exercicio.anotacoes ?? exercicio.observacao ?? exercicio.nota;
+    if (nota) partes.push("\\textbf{Observação.} " + escaparTextoLatex(nota) + "\\par", "");
+    if (variacao) partes.push("\\textbf{Variação do exercício.} Os dados utilizados constam na seção seguinte.\\par", "");
+  }
+  partes.push("% Dados usados no cálculo", "\\section*{Dados do cálculo}", "",
+    "\\begin{description}", "  \\setlength{\\itemsep}{2pt}", "  \\setlength{\\parsep}{0pt}",
+    ...valoresUsadosEmLatex(resultado, dados, chave).map(linha => "  " + linha));
+  const versao = resultado.versao ?? dados.versao;
+  if (versao) partes.push("  \\item[Versão da calculadora] " + escaparTextoLatex(versao));
+  partes.push("\\end{description}", "", "% Resultado", "\\section*{Resultado}", "");
+  const resultados = resultado.resultado.map((valor, i) => {
+    const rotulo = resultado.rotulos?.[i] ?? (raiz ? "Raiz" : sistema ? "y" + (i + 1) : "y");
+    const igualdade = resultado.estado === "exata" ? " = " : "\\approx ";
+    return expressaoEmLatex(rotulo) + igualdade + numeroEmLatex(numeroParaExportar(valor));
+  });
+  partes.push("\\[", "  \\color{AzulCalculo}");
+  if (resultados.length === 1) partes.push("  \\boxed{" + resultados[0] + "}");
+  else partes.push("  \\begin{gathered}", "    " + resultados.join(" \\\\\n    "), "  \\end{gathered}");
+  partes.push("\\]", "");
+  const detalhes = resultado.detalhes ?? {};
+  if (raiz) {
+    const resumo = [];
+    if (detalhes.iteracoes !== undefined) resumo.push("\\textbf{Iterações realizadas} " + escaparTextoLatex(detalhes.iteracoes) + ".");
+    if (detalhes.residuo !== undefined) resumo.push("\\textbf{Resíduo} \\(f(p) = " + numeroEmLatex(numeroParaExportar(detalhes.residuo)) + "\\).");
+    if (resumo.length) partes.push(resumo.join("\\quad "), "");
+  }
+
+  if (resolucao) {
+    partes.push("% Desenvolvimento passo a passo", "\\section*{Resolução}", "");
+    if (!resultado.quadro) partes.push("A resolução não está disponível para este cálculo.", "");
+    const quadro = {...resultado, metodo: chave, h: detalhes.h ?? resultado.h};
+    for (const indice of resultado.quadro ? passos : []) {
+      const rotulo = indice < 0 ? "Raiz imediata" : (raiz ? "Iteração " : "Passo ") + linhas[indice][0];
+      partes.push("\\subsection*{" + escaparTextoLatex(rotulo) + "}", "");
+      for (let componente = 0; componente < componentes; componente++) {
+        if (sistema) partes.push("\\textbf{Componente \\(y_{" + (componente + 1) + "}\\)}\\par");
+        // A função e a derivada já aparecem nos dados. Aqui ficam a substituição e as contas.
+        const linhasDoPasso = linhasDoQuadro(quadro, indice, componente, numeroParaExportar, {reutilizarEtapas: true});
+        const definicoes = chave === "newton" && indice >= 0 ? 2 : 1;
+        partes.push(...contasEmLatex(linhasDoPasso.slice(definicoes)), "");
+        if (++feitos % 32 === 0 && feitos < total) await pausarLote();
+      }
+    }
+  }
+
+  if (tabela) {
+    partes.push("% Tabela de valores calculados", "\\section*{Tabela}", "");
+    if (!linhas.length) partes.push("Nenhuma iteração foi necessária.", "");
+    for (const grupo of linhas.length ? grupos : []) {
+      const cabecalho = "  " + grupo.map((coluna) => coluna.cabecalho).join(" & ") + " \\\\";
+      partes.push(
+        "\\begingroup", "\\small", "\\setlength{\\tabcolsep}{5pt}", "\\renewcommand{\\arraystretch}{1.10}",
+        "\\begin{longtable}{@{}" + "r".repeat(grupo.length) + "@{}}",
+        "  \\toprule", cabecalho, "  \\midrule", "  \\endfirsthead", "",
+        "  \\toprule", cabecalho, "  \\midrule", "  \\endhead",
+        "  \\bottomrule", "  \\endfoot", ""
+      );
+      for (const [indice, linha] of linhas.entries()) {
+        const celulas = grupo.map((coluna) => "\\(" + numeroEmLatex(numeroParaExportar(coluna.valor(linha, indice))) + "\\)");
+        partes.push("  " + celulas.join(" & ") + " \\\\");
+        if (++feitos % 32 === 0 && feitos < total) await pausarLote();
+      }
+      partes.push("\\end{longtable}", "\\endgroup", "");
+    }
+  }
+
+  partes.push("\\end{document}", "");
+  const documento = partes.join("\n");
+  progresso?.(100);
+  return documento;
+}

@@ -1,6 +1,6 @@
 "use strict";
 
-function linhasDoQuadro(result, index, component, format) {
+function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = false} = {}) {
   const {linhas, metodo, quadro} = result;
 
   function substituir(expression, names, args) {
@@ -27,11 +27,13 @@ function linhasDoQuadro(result, index, component, format) {
   if (metodo === "bissecao") {
     const [f] = quadro.expressoes;
     const [a, b, p, fp] = values.map(format);
+    const fa = quadro.etapas?.[index]?.[0];
+    const contaFa = "f(" + a + ") = " + substituir(f, ["x"], [values[0]]);
     const board = [
       "f(x) = " + f,
       "p" + step + " = (" + a + " + " + b + ") / 2",
       "p" + step + " ≈ " + p,
-      "f(" + a + ") = " + substituir(f, ["x"], [values[0]]) + " ≈ " + format(quadro.etapas[index][0]),
+      contaFa + (fa == null ? "" : " ≈ " + format(fa)),
       "f(" + p + ") = " + substituir(f, ["x"], [values[2]]) + " ≈ " + fp,
     ];
     const next = linhas[index + 1];
@@ -69,11 +71,12 @@ function linhasDoQuadro(result, index, component, format) {
 
   const stages = quadro.etapas[index - 1];
   if (!stages) {
-    // Sem contas registradas, o valor veio da solução exata ou foi digitado.
-    const source = result.inicio === "exata"
-      ? " = y(" + format(values[0]) + ") ≈ " + format(values[component + 1]) + " (solução exata)"
-      : " = " + format(values[component + 1]) + " (valor inicial informado)";
-    return [...board, target + source];
+    const value = format(values[component + 1]);
+    if ((result.inicio ?? result.detalhes?.inicio) === "exata") {
+      return [...board, target + " = y(" + format(values[0]) + ") ≈ " + value,
+        "Valor inicial obtido da solução exata."];
+    }
+    return [...board, target + " = " + value + " (valor inicial informado)"];
   }
   const [, time, ...previous] = linhas[index - 1];
   const w = format(previous[component]);
@@ -106,7 +109,10 @@ function linhasDoQuadro(result, index, component, format) {
       const [, ...args] = linhas[index - 1 - offset];
       writeStage("f" + (step - 1 - offset), args, stage);
     });
-    update = stepSize + " × (55 × (" + f0 + ") − 59 × (" + f1 + ") + 37 × (" + f2 + ") − 9 × (" + f3 + ")) / 24";
+    update = reutilizarEtapas
+      ? stepSize + " × (55 × f" + (step - 1) + " − 59 × f" + (step - 2) +
+        " + 37 × f" + (step - 3) + " − 9 × f" + (step - 4) + ") / 24"
+      : stepSize + " × (55 × (" + f0 + ") − 59 × (" + f1 + ") + 37 × (" + f2 + ") − 9 × (" + f3 + ")) / 24";
   } else {
     const increments = system ? stages : stages.map(value => [value]);
     const times = [time, time + h / 2, time + h / 2, time + h];
@@ -116,7 +122,9 @@ function linhasDoQuadro(result, index, component, format) {
       writeStage("k" + (i + 1), [times[i], ...stageValues], increment[component], true);
     });
     const [k1, k2, k3, k4] = increments.map(stage => format(stage[component]));
-    update = "((" + k1 + ") + 2 × (" + k2 + ") + 2 × (" + k3 + ") + (" + k4 + ")) / 6";
+    update = reutilizarEtapas
+      ? "(k1 + 2 × k2 + 2 × k3 + k4) / 6"
+      : "((" + k1 + ") + 2 × (" + k2 + ") + 2 × (" + k3 + ") + (" + k4 + ")) / 6";
   }
 
   return [...board, target + " = " + w + " + " + update, answer];
