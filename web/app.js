@@ -922,24 +922,26 @@ async function executarCalculo() {
   const exact = exactSolutionFor(data);
   delete data.exata;
   if (exact) Object.assign(data, {exata: exact, comparar: true});
-  const exercise = currentExercise?.origem.tipo === "notas_de_aula"
-    ? {...currentExercise, fonte: catalogSource}
-    : currentExercise;
-  const snapshot = {dados: {...data}, exercicio: exercise, variacao: exerciseVaries()};
-  data.quadro = true;
   calculating = true;
   updateCalculateButton();
   $("calcular").textContent = "Calculando…";
   setCalculationStatus("busy", "Calculando…");
 
   try {
-    const result = await postCalculation("/api/calcular", data);
+    const result = await postCalculation("/api/calcular", {...data, quadro: true});
     if (requestVersion !== version) return;
     render(result);
     if (window.matchMedia("(max-width: 720px), (max-height: 620px) and (max-width: 980px)").matches) {
       $("result-title").scrollIntoView({block: "start"});
     }
-    resolvedExport = {...snapshot, resultado: result, passo: result.linhas.length ? sequenceIndex : -1};
+    // A ficha pode ter sido editada enquanto a API calculava.
+    const exercise = currentExercise?.origem.tipo === "notas_de_aula"
+      ? {...currentExercise, fonte: catalogSource}
+      : currentExercise;
+    resolvedExport = {
+      dados: data, exercicio: exercise, variacao: exerciseVaries(),
+      resultado: result, passo: result.linhas.length ? sequenceIndex : -1,
+    };
     $("exportacao").hidden = false;
     $("exportar-anterior").hidden = true;
   } catch (error) {
