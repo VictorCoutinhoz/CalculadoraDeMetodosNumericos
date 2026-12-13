@@ -14,7 +14,7 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 from calculadora import calcular, derivar, notacao_adams, notacao_funcao
-from exercicios import LEGADO, Catalogo, caminho_padrao
+from exercicios import LEGADO, Catalogo, ConflitoRevisao, caminho_padrao
 
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -198,7 +198,7 @@ class InterfaceHandler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         identificador = self.identificador_exercicio()
         if identificador is not None:
-            self.executar_operacao(lambda: self.server.catalogo.excluir(identificador), 200)
+            self.operacao_json(lambda dados: self.server.catalogo.excluir(identificador, dados), 200)
 
     def identificador_exercicio(self):
         prefixo = ROTA_EXERCICIOS + "/"
@@ -246,6 +246,8 @@ class InterfaceHandler(BaseHTTPRequestHandler):
             self.json(403, {"erro": str(erro)})
         except LookupError as erro:
             self.json(404, {"erro": str(erro)})
+        except ConflitoRevisao as erro:
+            self.json(409, {"erro": str(erro)})
         except sqlite3.Error as erro:
             self.erro_catalogo(erro)
         except (ValueError, ArithmeticError, TypeError, RecursionError) as erro:
