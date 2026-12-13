@@ -11,7 +11,7 @@ const simbolosExportacaoLatex = {
   "∈": "\\in", "∉": "\\notin", "∂": "\\partial", "′": "\\prime",
 };
 const indicesSubLatex = "₀₁₂₃₄₅₆₇₈₉₋";
-const indicesSupLatex = "⁰¹²³⁴⁵⁶⁷⁸⁹⁻";
+const indicesSupLatex = "⁰¹²³⁴⁵⁶⁷⁸⁹⁻ˣᵗʸ";
 
 function escaparTextoLatex(valor) {
   const escapes = {
@@ -20,12 +20,12 @@ function escaparTextoLatex(valor) {
     "–": "\\textendash{}", "—": "\\textemdash{}", "…": "\\ldots{}", "·": "\\textperiodcentered{}",
   };
   return String(valor ?? "").normalize("NFC").replace(/\r\n?/g, "\n").replace(
-    /[₀-₉₋]+|[⁰¹²³⁴-⁹⁻]+|./gu, (trecho) => {
+    /[₀-₉₋]+|[⁰¹²³⁴-⁹⁻ˣᵗʸ]+|./gu, (trecho) => {
       const indices = indicesSubLatex.includes(trecho[0]) ? indicesSubLatex
         : indicesSupLatex.includes(trecho[0]) ? indicesSupLatex : "";
       if (indices) {
-        const digitos = Array.from(trecho, (letra) => "0123456789-"[indices.indexOf(letra)]).join("");
-        return "\\ensuremath{{}" + (indices === indicesSubLatex ? "_" : "^") + "{" + digitos + "}}";
+        const valorIndice = Array.from(trecho, (letra) => "0123456789-xty"[indices.indexOf(letra)]).join("");
+        return "\\ensuremath{{}" + (indices === indicesSubLatex ? "_" : "^") + "{" + valorIndice + "}}";
       }
       if (escapes[trecho]) return escapes[trecho];
       if (simbolosExportacaoLatex[trecho]) return "\\ensuremath{" + simbolosExportacaoLatex[trecho] + "}";
