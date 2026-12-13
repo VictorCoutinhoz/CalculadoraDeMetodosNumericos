@@ -138,6 +138,36 @@ class TestRevisoes(unittest.TestCase):
         self.enviar("POST", 409, **(dados | {"copia_de": {"id": chave, "revisao": 1}}))
         self.enviar("POST", 400, **(dados | {"copia_de": {"id": chave}}))
 
+    def test_copia_de_ficha_excluida_so_recupera_o_rascunho_quando_solicitado(self):
+        chave = self.enviar("POST", 201, **FICHA)["id"]
+        origem = {"id": chave, "revisao": 1}
+        recuperar = origem | {"se_excluida": "salvar"}
+        atual = self.enviar("PATCH", 200, chave, revisao=1, configuracao=FICHA["configuracao"] | {"p0": "2"})
+        self.enviar("POST", 409, **FICHA, copia_de=recuperar)
+        copia = self.enviar("POST", 201, **FICHA, copia_de=recuperar | {"revisao": 2})
+        self.assertTrue(copia["enunciado_pendente"])
+        self.assertNotIn("origem_excluida", copia)
+        self.enviar("DELETE", 200, chave, revisao=atual["revisao"])
+        self.enviar("PATCH", 404, chave, revisao=2, nome="Outro")
+        self.enviar("POST", 404, **FICHA, copia_de=origem)
+        self.enviar("POST", 400, **FICHA, copia_de=origem | {"se_excluida": True})
+
+        for acao, texto, pendente in [
+            ("salvar", "Texto revisado", False),
+            ("salvar_com_aviso", FICHA["enunciado_latex"], True),
+            ("salvar_com_aviso", "  ", False),
+        ]:
+            with self.subTest(acao=acao, texto=texto):
+                dados = FICHA | {"enunciado_latex": texto, "copia_de": origem | {"se_excluida": acao}}
+                nova = self.enviar("POST", 201, **dados)
+                self.assertTrue(nova.pop("origem_excluida"))
+                self.assertIs(nova["enunciado_pendente"], pendente)
+                self.assertEqual(nova["revisao"], 1)
+                self.assertNotIn("copia_de", nova)
+                fichas = self.listar()
+                self.assertNotIn(chave, fichas)
+                self.assertEqual(fichas[nova["id"]], nova)
+
     def test_reenviar_parametros_ou_atualizar_o_texto_junto_nao_gera_pendencia(self):
         chave = self.enviar("POST", 201, **FICHA)["id"]
         mesma = self.enviar("PATCH", 200, chave, revisao=1, configuracao=FICHA["configuracao"])

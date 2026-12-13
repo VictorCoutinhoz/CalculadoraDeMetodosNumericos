@@ -317,7 +317,7 @@ function openEditor(record, configuracao, {duplicate = false, fromCalculator = f
   editorDraft = {
     id: atualizar ? record.id : null,
     revisao: atualizar ? record.revisao : null,
-    copiaDe: duplicate && isPersonal(record) ? {id: record.id, revisao: record.revisao} : null,
+    copiaDe: duplicate && isPersonal(record) ? record : null,
     metodo: record?.metodo || $("metodo").value,
     configuracao,
     como_usar: variation ? "" : record?.como_usar || "",
@@ -419,7 +419,14 @@ async function reloadRecord(editor) {
     const latest = exerciseRecords.find(record => record.id === id);
     if (!latest) {
       renderExerciseList();
-      $(prefix + "-erro").textContent = "Esta ficha foi excluída em outra aba.";
+      if (editor && editorDraft.copiaDe) {
+        removeDeletedExercise(id);
+        $("editor-recarregar").hidden = true;
+        $("editor-confirmar").hidden = false;
+        $("editor-erro").textContent = "A ficha original foi excluída em outra aba. Você ainda pode salvar a cópia.";
+      } else {
+        $(prefix + "-erro").textContent = "Esta ficha foi excluída em outra aba.";
+      }
       return;
     }
     $(editor ? "editor-exercicio" : "excluir-exercicio").close();
@@ -448,16 +455,27 @@ $("editor-form").addEventListener("submit", async event => {
     return;
   }
   if (id) payload.revisao = revisao;
-  if (editorDraft.copiaDe) payload.copia_de = editorDraft.copiaDe;
+  const original = editorDraft.copiaDe;
+  if (original) {
+    const manterAviso = original.enunciado_pendente &&
+      payload.enunciado_latex.trim() === editorDraft.initialFields.enunciado_latex.trim();
+    payload.copia_de = {
+      id: original.id,
+      revisao: original.revisao,
+      se_excluida: manterAviso ? "salvar_com_aviso" : "salvar",
+    };
+  }
   $("editor-confirmar").disabled = true;
   $("editor-editar-dados").disabled = true;
   $("editor-cancelar").disabled = true;
   try {
-    const saved = await fetchApi(id ? "/api/exercicios/" + encodeURIComponent(id) : "/api/exercicios", {
+    const path = id ? "/api/exercicios/" + encodeURIComponent(id) : "/api/exercicios";
+    const {origem_excluida, ...saved} = await fetchApi(path, {
       method: id ? "PATCH" : "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify(payload),
     });
+    if (origem_excluida) removeDeletedExercise(original.id);
     exerciseRecords = id
       ? exerciseRecords.map(item => item.id === saved.id ? saved : item)
       : [saved, ...exerciseRecords];
@@ -480,7 +498,9 @@ $("editor-form").addEventListener("submit", async event => {
       $("status-salvamento").textContent = id ? "Alterações salvas." : "Exercício salvo.";
       $("ver-salvo").hidden = false;
     } else {
-      $("catalogo-status").textContent = id ? "Alterações salvas." : "Cópia salva em Meus exercícios.";
+      $("catalogo-status").textContent = origem_excluida
+        ? "Cópia salva. A ficha original foi excluída em outra aba."
+        : id ? "Alterações salvas." : "Cópia salva em Meus exercícios.";
       $("ficha-titulo").focus();
       $("lista-exercicios").querySelector('[aria-pressed="true"]')?.scrollIntoView({block: "nearest"});
     }
@@ -516,6 +536,18 @@ $("editor-exercicio").addEventListener("cancel", event => {
   cancelEditor();
 });
 
+function removeDeletedExercise(id) {
+  exerciseRecords = exerciseRecords.filter(item => item.id !== id);
+  if (currentExercise?.id !== id) return;
+  if (calculatorEditorDraft?.id === id) {
+    calculatorEditorDraft = {...calculatorEditorDraft, id: null, revisao: null, baseline: null};
+  }
+  $("ver-salvo").hidden = true;
+  showExerciseContext(null, true);
+  initialFormInputs = null;
+  $("status-salvamento").textContent = "Ficha excluída. Os dados continuam na calculadora.";
+}
+
 $("ficha-excluir").addEventListener("click", () => {
   if (!isPersonal(selectedRecord)) return;
   recordToDelete = selectedRecord;
@@ -541,14 +573,7 @@ $("excluir-form").addEventListener("submit", async event => {
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({revisao: recordToDelete.revisao}),
     });
-    exerciseRecords = exerciseRecords.filter(item => item.id !== excluido);
-    if (currentExercise?.id === excluido) {
-      calculatorEditorDraft = null;
-      $("ver-salvo").hidden = true;
-      showExerciseContext(null, true);
-      initialFormInputs = null;
-      $("status-salvamento").textContent = "Ficha excluída. Os dados continuam na calculadora.";
-    }
+    removeDeletedExercise(excluido);
     $("excluir-exercicio").close();
     renderExerciseList();
     $("catalogo-status").textContent = "Ficha excluída de Meus exercícios.";

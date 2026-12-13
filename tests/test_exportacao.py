@@ -136,6 +136,91 @@ class TestExportacao(unittest.TestCase):
         self.salvar(pagina)
         self.assertNotIn("Variação do exercício", self.baixar(pagina))
 
+    def excluir_ficha(self, pagina):
+        pagina.locator("#ficha-excluir").click()
+        pagina.locator("#excluir-confirmar").click()
+        expect(pagina.locator("#excluir-exercicio")).to_be_hidden()
+
+    def test_copia_salva_mesmo_se_outra_aba_excluir_a_original(self):
+        pagina = self.pagina
+        itens = pagina.locator("#lista-exercicios [data-id]")
+        original = itens.get_attribute("data-id")
+        pagina.locator("#ficha-duplicar").click()
+        pagina.locator("#editor-nome").fill("Cópia da aula")
+        pagina.locator("#editor-detalhes summary").click()
+        pagina.locator("#editor-nota").fill("Comparar com Newton")
+
+        outra = self.abrir_catalogo()
+        outra.locator("#filtro-origem").select_option("pessoal")
+        self.excluir_ficha(outra)
+        self.salvar(pagina)
+        expect(itens).to_have_count(1)
+        self.assertNotEqual(itens.get_attribute("data-id"), original)
+        expect(pagina.locator("#catalogo-status")).to_contain_text("excluída em outra aba")
+        expect(pagina.locator("#ficha-titulo")).to_have_text("Cópia da aula")
+        expect(pagina.locator("#ficha-observacao")).to_have_text("Comparar com Newton")
+        pagina.locator("#ficha-usar").click()
+        expect(pagina.locator("#funcao")).to_have_value("sqrt(x) - cos(x)")
+        expect(pagina.locator("#iteracoes")).to_have_value("3")
+
+    def test_copia_de_original_excluida_mantem_rascunho_separado_na_calculadora(self):
+        pagina = self.pagina
+        pagina.locator("#ficha-editar").click()
+        pagina.locator("#editor-nota").fill("Anotação da calculadora")
+        pagina.locator("#editor-editar-dados").click()
+        pagina.locator("#iteracoes").fill("5")
+        pagina.locator("#aba-exercicios").click()
+        pagina.locator("#ficha-duplicar").click()
+        outra = self.abrir_catalogo()
+        outra.locator("#filtro-origem").select_option("pessoal")
+        self.excluir_ficha(outra)
+        self.salvar(pagina)
+        expect(pagina.locator("#ficha-observacao-campo")).to_be_hidden()
+
+        pagina.locator("#aba-calculadora").click()
+        expect(pagina.locator("#iteracoes")).to_have_value("5")
+        pagina.locator("#salvar-exercicio").click()
+        expect(pagina.locator("#editor-nota")).to_have_value("Anotação da calculadora")
+        pagina.locator("#editor-nome").fill("Cinco iterações")
+        self.salvar(pagina)
+        pagina.locator("#ver-salvo").click()
+        expect(pagina.locator("#lista-exercicios [data-id]")).to_have_count(2)
+        expect(pagina.locator("#ficha-observacao")).to_have_text("Anotação da calculadora")
+
+    def test_copia_pendente_se_original_for_excluida_apos_conflito(self):
+        pagina = self.pagina
+        pagina.locator("#ficha-usar").click()
+        pagina.locator("#iteracoes").fill("4")
+        pagina.locator("#salvar-exercicio").click()
+        self.salvar(pagina)
+        pagina.locator("#ver-salvo").click()
+        pagina.locator("#ficha-duplicar").click()
+        pagina.locator("#editor-nota").fill("Minha anotação")
+
+        outra = self.abrir_catalogo()
+        outra.locator("#filtro-origem").select_option("pessoal")
+        outra.locator("#ficha-editar").click()
+        outra.locator("#editor-nota").fill("Outra anotação")
+        self.salvar(outra)
+        with pagina.expect_response(lambda resposta: resposta.url.endswith("/api/exercicios")) as evento:
+            pagina.locator("#editor-confirmar").click()
+        self.assertEqual(evento.value.status, 409)
+        self.excluir_ficha(outra)
+        pagina.locator("#editor-recarregar").click()
+        pagina.locator('#descartar [value="descartar"]').click()
+        expect(pagina.locator("#editor-recarregar")).to_be_hidden()
+        expect(pagina.locator("#editor-confirmar")).to_be_visible()
+        expect(pagina.locator("#editor-nota")).to_have_value("Minha anotação")
+        self.salvar(pagina)
+
+        reaberta = self.abrir_catalogo()
+        reaberta.locator("#filtro-origem").select_option("pessoal")
+        reaberta.locator("#ficha-resolver").click()
+        reaberta.locator("#calculo-final").click()
+        texto = self.baixar(reaberta)
+        self.assertIn("Minha anotação", texto)
+        self.assertIn("Variação do exercício", texto)
+
     def test_sobrescritos_nos_titulos_das_copias(self):
         pagina = self.pagina
         for item, potencias in [("newton-05", ["x", "-x"]), ("euler-01", ["3t"]), ("euler-05", ["t-y"])]:
