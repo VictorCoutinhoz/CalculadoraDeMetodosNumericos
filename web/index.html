@@ -284,6 +284,7 @@
           <label for="editor-nome">Título</label>
           <input id="editor-nome" type="text" required maxlength="160" autocomplete="off" autofocus>
         </div>
+        <p id="editor-aviso-variacao" class="exercise-variation" role="status" hidden>Os dados do cálculo mudaram. Confira se o enunciado ainda vale.</p>
         <dl id="editor-dados-lista" class="editor-data"></dl>
         <details id="editor-detalhes" class="exercise-context">
           <summary>Mais detalhes <span class="field-help">Enunciado, categoria e anotações</span></summary>
@@ -315,6 +316,7 @@
       <div class="editor-footer">
         <p id="editor-erro" class="field-error" role="alert"></p>
         <div class="library-actions">
+          <button type="button" id="editor-recarregar" class="secondary" hidden>Recarregar ficha</button>
           <button type="button" id="editor-editar-dados" class="text-button">Editar cálculo</button>
           <button type="button" id="editor-cancelar" class="secondary">Cancelar</button>
           <button type="submit" id="editor-confirmar" class="primary">Salvar exercício</button>
@@ -329,6 +331,7 @@
       <p id="excluir-descricao"></p>
       <p id="excluir-erro" class="field-error" role="alert"></p>
       <div class="library-actions">
+        <button type="button" id="excluir-recarregar" class="secondary" hidden>Recarregar ficha</button>
         <button type="button" id="excluir-cancelar" class="secondary" autofocus>Cancelar</button>
         <button type="submit" id="excluir-confirmar" class="secondary danger">Excluir</button>
       </div>

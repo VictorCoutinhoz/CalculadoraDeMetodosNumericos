@@ -23,6 +23,11 @@ CAMPOS_LEGADOS = CAMPOS_NUMERICOS | {"funcao", "criterio", "exata", "inicio"}
 CAMPOS_CONFIGURACAO = CAMPOS_LEGADOS | {"formato_funcao"}
 CAMPOS_REGISTRO = TEXTOS.keys() | {"metodo", "configuracao", "categoria"}
 METODOS_RAIZ = ("bissecao", "newton")
+REVISAO_INICIAL = {"revisao": 1, "enunciado_pendente": False}
+
+
+class ConflitoRevisao(Exception):
+    pass
 
 
 def caminho_padrao():
@@ -35,6 +40,14 @@ def caminho_padrao():
 
 def _serializar(dados):
     return json.dumps(dados, ensure_ascii=False, allow_nan=False)
+
+
+def _ler_registro(dados):
+    registro = json.loads(dados)
+    if registro["origem"]["tipo"] == "pessoal":
+        # Fichas dos bancos v1 e v2 podem ainda não ter os campos de revisão.
+        return REVISAO_INICIAL | registro
+    return registro
 
 
 @contextmanager
@@ -87,13 +100,13 @@ class Catalogo:
         with _conectar(self.caminho) as conexao:
             fonte, = conexao.execute("SELECT fonte FROM catalogo").fetchone()
             registros = conexao.execute("SELECT dados FROM exercicios ORDER BY rowid")
-            return {"fonte": json.loads(fonte), "exercicios": [json.loads(dados) for dados, in registros]}
+            return {"fonte": json.loads(fonte), "exercicios": [_ler_registro(dados) for dados, in registros]}
 
     def adicionar(self, dados):
         _validar_campos(dados)
         registro = _validar_registro({
             "enunciado_latex": "", "como_usar": "", "observacao": None,
-            **dados, "id": "pessoal-" + uuid4().hex, "origem": {"tipo": "pessoal"},
+            **dados, "id": "pessoal-" + uuid4().hex, "origem": {"tipo": "pessoal"}, **REVISAO_INICIAL,
         })
         with _conectar(self.caminho) as conexao, conexao:
             conexao.execute("INSERT INTO exercicios (id, dados) VALUES (?, ?)",
@@ -101,21 +114,31 @@ class Catalogo:
         return registro
 
     def editar(self, identificador, dados):
+        revisao, dados = _separar_revisao(dados)
         _validar_campos(dados)
         with _conectar(self.caminho) as conexao, conexao:
             conexao.execute("BEGIN IMMEDIATE")
-            registro = _exercicio_pessoal(conexao, identificador,
-                                           "Salve uma cópia pessoal para editar um exercício do acervo.")
-            registro = _validar_registro(registro | dados,
+            anterior = _exercicio_pessoal(conexao, identificador, revisao)
+            registro = _validar_registro(anterior | dados,
                                          conferir_configuracao=bool(dados.keys() & {"metodo", "configuracao"}))
+            registro["revisao"] = anterior["revisao"] + 1
+            enunciado = registro.get("enunciado_latex", "").strip()
+            if enunciado and enunciado != anterior.get("enunciado_latex", "").strip():
+                registro["enunciado_pendente"] = False
+            elif (registro["metodo"] != anterior["metodo"]
+                  or registro["configuracao"] != anterior["configuracao"]):
+                registro["enunciado_pendente"] = True
             conexao.execute("UPDATE exercicios SET dados = ? WHERE id = ?",
                             (_serializar(registro), identificador))
         return registro
 
-    def excluir(self, identificador):
+    def excluir(self, identificador, dados):
+        revisao, dados = _separar_revisao(dados)
+        if dados:
+            raise ValueError("Envie apenas a revisão da ficha para excluir.")
         with _conectar(self.caminho) as conexao, conexao:
             conexao.execute("BEGIN IMMEDIATE")
-            _exercicio_pessoal(conexao, identificador, "Apenas exercícios pessoais podem ser excluídos.")
+            _exercicio_pessoal(conexao, identificador, revisao, excluir=True)
             conexao.execute("DELETE FROM exercicios WHERE id = ?", (identificador,))
         return {"excluido": identificador}
 
@@ -150,13 +173,25 @@ def _atualizar_acervo_adams(conexao, itens):
                                 (_serializar(registro), item["id"]))
 
 
-def _exercicio_pessoal(conexao, identificador, mensagem):
+def _separar_revisao(dados):
+    if not isinstance(dados, dict) or type(dados.get("revisao")) is not int or dados["revisao"] < 1:
+        raise ValueError("Informe a revisão da ficha como um inteiro positivo.")
+    campos = dados.copy()
+    return campos.pop("revisao"), campos
+
+
+def _exercicio_pessoal(conexao, identificador, revisao, *, excluir=False):
     linha = conexao.execute("SELECT dados FROM exercicios WHERE id = ?", (identificador,)).fetchone()
     if linha is None:
         raise LookupError("Exercício não encontrado.")
-    registro = json.loads(linha[0])
+    registro = _ler_registro(linha[0])
     if registro["origem"]["tipo"] != "pessoal":
-        raise PermissionError(mensagem)
+        if excluir:
+            raise PermissionError("Apenas exercícios pessoais podem ser excluídos.")
+        raise PermissionError("Salve uma cópia pessoal para editar um exercício do acervo.")
+    if registro["revisao"] != revisao:
+        acao = "excluir" if excluir else "salvar"
+        raise ConflitoRevisao(f"Esta ficha foi alterada em outra aba. Recarregue antes de {acao}.")
     return registro
 
 
@@ -217,7 +252,7 @@ def _converter_legado(item):
     registro = {"id": identificador, "nome": item.get("nome"), "metodo": item.get("metodo"),
                 "categoria": item.get("tipo"), "origem": {"tipo": "pessoal"},
                 "enunciado_latex": "", "como_usar": "", "observacao": item.get("nota"),
-                "configuracao": configuracao}
+                "configuracao": configuracao, **REVISAO_INICIAL}
     if "referencia" in item:
         registro["referencia"] = item["referencia"]
     # Arquivos antigos podem conter fórmulas que a versão atual só verifica no cálculo.

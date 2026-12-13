@@ -72,15 +72,24 @@ function sameCalculation(a, b) {
 }
 
 function updateExportAfterSave(saved, fromCalculator) {
-  if (!resolvedExport) return;
-  const previous = resolvedExport.exercicio;
-  if (fromCalculator && lastResult) {
-    // O resultado visível pertence aos dados que acabaram de ser salvos.
-    resolvedExport.exercicio = saved;
-    resolvedExport.variacao = false;
-  } else if (previous?.id === saved.id && sameCalculation(previous, saved)) {
-    // Atualize a ficha sem associar o último resultado a outro cálculo.
-    resolvedExport.exercicio = saved;
+  const active = pendingExport || (lastResult && resolvedExport);
+  const matchesForm = currentExercise?.id === saved.id && !exerciseVaries();
+  for (const snapshot of [pendingExport, resolvedExport]) {
+    if (!snapshot) continue;
+    const previous = snapshot.exercicio;
+    const matchesResult = snapshot === active && (fromCalculator || matchesForm);
+    if (matchesResult && !saved.enunciado_pendente) {
+      snapshot.exercicio = saved;
+      snapshot.variacao = false;
+    } else if (previous?.id === saved.id && (matchesResult || sameCalculation(previous, saved))) {
+      if (snapshot.variacao || saved.enunciado_pendente) {
+        const {nome, referencia, observacao} = saved;
+        snapshot.exercicio = {...previous, nome, referencia, observacao};
+        snapshot.variacao = true;
+      } else {
+        snapshot.exercicio = saved;
+      }
+    }
   }
 }
 
@@ -164,12 +173,16 @@ function renderExerciseCard(record, focus = false) {
   }
 }
 
+async function fetchCatalog() {
+  const data = await fetchApi("/api/exercicios");
+  exerciseRecords = data.exercicios;
+  catalogSource = data.fonte;
+  catalogAvailable = true;
+}
+
 async function loadExerciseCatalog() {
   try {
-    const data = await fetchApi("/api/exercicios");
-    exerciseRecords = data.exercicios;
-    catalogSource = data.fonte;
-    catalogAvailable = true;
+    await fetchCatalog();
     renderExerciseList();
   } catch (error) {
     $("lista-status").textContent = error instanceof TypeError
@@ -296,11 +309,14 @@ async function renderExerciseData(list, {metodo, configuracao}) {
 function openEditor(record, configuracao, {duplicate = false, fromCalculator = false} = {}) {
   const atualizar = !duplicate && isPersonal(record);
   const categoria = exerciseCategory(record);
-  const variation = fromCalculator && !atualizar && exerciseVaries();
+  const changed = fromCalculator && exerciseVaries();
+  const variation = !atualizar && changed;
+  const checkStatement = changed || Boolean(record?.enunciado_pendente);
   const suffix = duplicate ? " (cópia)" : variation ? " · variação" : "";
   const originPage = record?.origem.pagina_impressa;
   editorDraft = {
     id: atualizar ? record.id : null,
+    revisao: atualizar ? record.revisao : null,
     metodo: record?.metodo || $("metodo").value,
     configuracao,
     como_usar: variation ? "" : record?.como_usar || "",
@@ -311,18 +327,26 @@ function openEditor(record, configuracao, {duplicate = false, fromCalculator = f
   $("editor-categoria").value = categoria;
   $("editor-referencia").value = record?.referencia ||
     (originPage ? `Notas de aula, ${catalogSource?.autor || "Ranon de Souza Gomes"}, p. ${originPage}` : "");
-  $("editor-enunciado").value = variation ? "" : record?.enunciado_latex || "";
+  $("editor-enunciado").value = !atualizar && checkStatement ? "" : record?.enunciado_latex || "";
+  $("editor-aviso-variacao").hidden = !checkStatement;
+  $("editor-recarregar").hidden = true;
+  $("editor-confirmar").hidden = false;
   $("editor-nota").value = record?.observacao || "";
   $("editor-erro").textContent = "";
   editorDraft.initialFields = readEditorFields();
-  $("editor-detalhes").open = atualizar && !fromCalculator;
+  $("editor-detalhes").open = checkStatement || (atualizar && !fromCalculator);
   if (fromCalculator) {
     const resume = calculatorEditorDraft;
     calculatorEditorDraft = null;
     if (resume && resume.baseline === initialFormInputs && resume.metodo === editorDraft.metodo && resume.id === editorDraft.id) {
-      for (const [field, id] of Object.entries(editorFields)) $(id).value = resume.fields[field];
-      editorDraft.initialFields = resume.initialFields;
-      $("editor-detalhes").open = resume.detailsOpen;
+      for (const [field, id] of Object.entries(editorFields)) {
+        if (atualizar || resume.fields[field] !== resume.initialFields[field]) {
+          $(id).value = resume.fields[field];
+        }
+      }
+      if (atualizar) editorDraft.initialFields = resume.initialFields;
+      editorDraft.revisao = resume.revisao;
+      $("editor-detalhes").open = checkStatement || resume.detailsOpen;
     }
   }
   $("editor-editar-dados").hidden = duplicate;
@@ -362,7 +386,7 @@ $("editor-editar-dados").addEventListener("click", async () => {
   const {id, metodo, initialFields, fromCalculator} = editorDraft;
   if (!fromCalculator && !await openCalculator(selectedRecord)) return;
   calculatorEditorDraft = {
-    id, metodo, initialFields, baseline: initialFormInputs,
+    id, metodo, revisao: editorDraft.revisao, initialFields, baseline: initialFormInputs,
     fields: readEditorFields(), detailsOpen: $("editor-detalhes").open,
   };
   $("editor-exercicio").close();
@@ -382,17 +406,47 @@ async function cancelEditor() {
   $("editor-exercicio").close();
 }
 
+async function reloadRecord(editor) {
+  const id = editor ? editorDraft.id : recordToDelete.id;
+  const fromCalculator = editor && editorDraft.fromCalculator;
+  if (editor && !await confirmDiscard()) return;
+  const prefix = editor ? "editor" : "excluir";
+  const controls = ["recarregar", "confirmar", "cancelar"].map(name => $(prefix + "-" + name));
+  controls.forEach(button => { button.disabled = true; });
+  try {
+    await fetchCatalog();
+    const latest = exerciseRecords.find(record => record.id === id);
+    if (!latest) {
+      renderExerciseList();
+      $(prefix + "-erro").textContent = "Esta ficha foi excluída em outra aba.";
+      return;
+    }
+    $(editor ? "editor-exercicio" : "excluir-exercicio").close();
+    selectSavedExercise(latest);
+    if (fromCalculator) chooseMethod(latest.metodo, latest);
+    if (editor) openEditor(latest, latest.configuracao, {fromCalculator});
+    else $("ficha-titulo").focus();
+  } catch (error) {
+    $(prefix + "-erro").textContent = "Não foi possível recarregar a ficha. Tente novamente.";
+  } finally {
+    controls.forEach(button => { button.disabled = false; });
+  }
+}
+
+$("editor-recarregar").addEventListener("click", () => reloadRecord(true));
+$("excluir-recarregar").addEventListener("click", () => reloadRecord(false));
 $("editor-cancelar").addEventListener("click", cancelEditor);
 $("editor-form").addEventListener("submit", async event => {
   event.preventDefault();
-  if ($("editor-confirmar").disabled) return;
-  const {id, metodo, configuracao, como_usar, fromCalculator} = editorDraft;
+  if ($("editor-confirmar").disabled || $("editor-confirmar").hidden) return;
+  const {id, metodo, revisao, configuracao, como_usar, fromCalculator} = editorDraft;
   const payload = id ? changedFields() : {como_usar, ...readEditorFields()};
   if (!id || (fromCalculator && exerciseVaries())) Object.assign(payload, {metodo, configuracao});
   if (!Object.keys(payload).length) {
     $("editor-exercicio").close();
     return;
   }
+  if (id) payload.revisao = revisao;
   $("editor-confirmar").disabled = true;
   $("editor-editar-dados").disabled = true;
   $("editor-cancelar").disabled = true;
@@ -417,7 +471,7 @@ $("editor-form").addEventListener("submit", async event => {
     } else if (fromCalculator) {
       showExerciseContext(saved);
       resetReferences();
-    } else if (sameExercise) {
+    } else if (sameExercise && !updatedElsewhere) {
       showExerciseContext(saved, true);
     }
     if (fromCalculator) {
@@ -429,6 +483,11 @@ $("editor-form").addEventListener("submit", async event => {
       $("lista-exercicios").querySelector('[aria-pressed="true"]')?.scrollIntoView({block: "nearest"});
     }
   } catch (error) {
+    if (error.status === 409) {
+      $("editor-recarregar").hidden = false;
+      $("editor-editar-dados").hidden = true;
+      $("editor-confirmar").hidden = true;
+    }
     $("editor-erro").textContent = error instanceof TypeError
       ? "Não foi possível conectar à calculadora." : error.message;
   } finally {
@@ -461,6 +520,8 @@ $("ficha-excluir").addEventListener("click", () => {
   $("excluir-titulo").textContent = exerciseCategory(recordToDelete) === "exemplo" ? "Excluir exemplo?" : "Excluir exercício?";
   $("excluir-descricao").textContent = `“${recordToDelete.nome}” será removido de Meus exercícios.`;
   $("excluir-erro").textContent = "";
+  $("excluir-recarregar").hidden = true;
+  $("excluir-confirmar").hidden = false;
   $("excluir-exercicio").showModal();
 });
 $("excluir-cancelar").addEventListener("click", () => $("excluir-exercicio").close());
@@ -469,11 +530,15 @@ $("excluir-exercicio").addEventListener("cancel", event => {
 });
 $("excluir-form").addEventListener("submit", async event => {
   event.preventDefault();
-  if (!isPersonal(recordToDelete) || $("excluir-confirmar").disabled) return;
+  if (!isPersonal(recordToDelete) || $("excluir-confirmar").disabled || $("excluir-confirmar").hidden) return;
   $("excluir-confirmar").disabled = true;
   $("excluir-cancelar").disabled = true;
   try {
-    const {excluido} = await fetchApi("/api/exercicios/" + encodeURIComponent(recordToDelete.id), {method: "DELETE"});
+    const {excluido} = await fetchApi("/api/exercicios/" + encodeURIComponent(recordToDelete.id), {
+      method: "DELETE",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({revisao: recordToDelete.revisao}),
+    });
     exerciseRecords = exerciseRecords.filter(item => item.id !== excluido);
     if (currentExercise?.id === excluido) {
       calculatorEditorDraft = null;
@@ -488,6 +553,10 @@ $("excluir-form").addEventListener("submit", async event => {
     const nextFocus = $("lista-exercicios").querySelector("button") || $("filtro-origem");
     nextFocus.focus();
   } catch (error) {
+    if (error.status === 409) {
+      $("excluir-recarregar").hidden = false;
+      $("excluir-confirmar").hidden = true;
+    }
     $("excluir-erro").textContent = error instanceof TypeError
       ? "Não foi possível conectar à calculadora." : error.message;
   } finally {

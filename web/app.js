@@ -31,7 +31,11 @@ async function fetchApi(path, options) {
   headers.set("Authorization", `Bearer ${apiSession}`);
   const response = await fetch(path, {...options, headers, mode: "same-origin", redirect: "error"});
   const result = await response.json();
-  if (!response.ok) throw new Error(result.erro || "Não foi possível concluir a solicitação.");
+  if (!response.ok) {
+    const error = new Error(result.erro || "Não foi possível concluir a solicitação.");
+    error.status = response.status;
+    throw error;
+  }
   return result;
 }
 
@@ -91,6 +95,7 @@ const exerciseDefaults = {
 
 let lastResult = null, version = 0;
 let resolvedExport = null;
+let pendingExport = null;
 let currentExercise = null;
 let originalExerciseInputs = null;
 let initialFormInputs = null;
@@ -183,6 +188,7 @@ function invalidate() {
   version += 1;
   stopSequence();
   lastResult = null;
+  pendingExport = null;
   $("exportar-anterior").hidden = !resolvedExport;
   $("calculo-sequencia").hidden = true;
   $("resultado").hidden = true;
@@ -256,7 +262,7 @@ function exerciseVaries(inputs = formInputs()) {
 
 function updateExerciseVariation() {
   const notice = $("exercicio-variacao");
-  const message = exerciseVaries() ? "Variação do exercício" : "";
+  const message = exerciseVaries() || currentExercise?.enunciado_pendente ? "Variação do exercício" : "";
   if (notice.textContent !== message) notice.textContent = message;
 }
 
@@ -922,6 +928,13 @@ async function executarCalculo() {
   const exact = exactSolutionFor(data);
   delete data.exata;
   if (exact) Object.assign(data, {exata: exact, comparar: true});
+  const exercise = currentExercise?.origem.tipo === "notas_de_aula"
+    ? {...currentExercise, fonte: catalogSource}
+    : currentExercise;
+  pendingExport = {
+    dados: data, exercicio: exercise,
+    variacao: exerciseVaries() || Boolean(exercise?.enunciado_pendente),
+  };
   calculating = true;
   updateCalculateButton();
   $("calcular").textContent = "Calculando…";
@@ -934,13 +947,8 @@ async function executarCalculo() {
     if (window.matchMedia("(max-width: 720px), (max-height: 620px) and (max-width: 980px)").matches) {
       $("result-title").scrollIntoView({block: "start"});
     }
-    // A ficha pode ter sido editada enquanto a API calculava.
-    const exercise = currentExercise?.origem.tipo === "notas_de_aula"
-      ? {...currentExercise, fonte: catalogSource}
-      : currentExercise;
     resolvedExport = {
-      dados: data, exercicio: exercise, variacao: exerciseVaries(),
-      resultado: result, passo: result.linhas.length ? sequenceIndex : -1,
+      ...pendingExport, resultado: result, passo: result.linhas.length ? sequenceIndex : -1,
     };
     $("exportacao").hidden = false;
     $("exportar-anterior").hidden = true;
@@ -952,6 +960,7 @@ async function executarCalculo() {
       : error.message;
     setCalculationStatus("error", "Revise os dados");
   } finally {
+    pendingExport = null;
     calculating = false;
     updateCalculateButton();
     $("calcular").textContent = "Calcular aproximação";

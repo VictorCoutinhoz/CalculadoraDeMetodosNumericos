@@ -26,6 +26,8 @@ No quadro, use **Próxima linha** para mostrar uma conta por vez. Ao terminar a 
 - **Guardar um contraexemplo.** Você pode salvar uma bisseção sem troca de sinal ou um exercício de Newton com derivada zero no ponto inicial. A calculadora confere os campos e a sintaxe ao salvar. Ao resolver, mostra por que o método não pode prosseguir.
 - **Editar ou duplicar.** Em **Meus exercícios**, abra **Editar exercício** para mudar o título ou as anotações. Para alterar a função ou os parâmetros, clique em **Editar cálculo** e depois em **Atualizar exercício**. Use **Salvar cópia** quando quiser preservar o original.
 - **Usar a tabela em uma planilha.** Na aba **Tabela**, clique em **Copiar tabela** e cole os valores na planilha.
+- **Revisar uma variação.** Ao mudar a função ou os parâmetros de uma ficha pessoal, confira o enunciado em **Mais detalhes**. Se você mantiver o texto anterior, a calculadora e o LaTeX continuarão indicando a variação, mesmo depois de reabrir a ficha. Reescreva o enunciado e salve para remover o aviso.
+- **Editar em duas abas.** Se outra aba salvar primeiro, a calculadora preserva o texto digitado e bloqueia a gravação desatualizada. Copie o que quiser aproveitar antes de clicar em **Recarregar ficha** e confirmar o descarte do rascunho. A exclusão também exige a revisão atual.
 - **Levar a resolução para um documento LaTeX.** Em **Exportar LaTeX**, escolha o conteúdo e clique em **Baixar .tex** para salvar o arquivo ou em **Copiar código** para colar em um editor.
 
 Você pode escolher **Claro**, **Escuro** ou **Doutor** no menu **Tema**.
@@ -75,6 +77,12 @@ O argumento `--importar-exercicios "caminho/do/meus_exercicios.json"` permite im
 ### Usar no terminal
 
 Execute `py -3 main.py` no Windows ou `python3 main.py` no macOS ou Linux. O menu apresenta os oito métodos e imprime as iterações.
+
+### Executar os testes
+
+Na raiz do projeto, execute `python -B -m unittest discover -s tests -v`. Os testes usam bancos temporários. Os testes de navegador são opcionais e ficam marcados como ignorados quando o Playwright não está instalado.
+
+Para incluir a interface, instale o Playwright no ambiente de desenvolvimento com `python -m pip install playwright`. No Windows, os testes usam o Microsoft Edge instalado. Nos demais sistemas, execute também `python -m playwright install chromium`. Repita o comando de testes.
 
 ### Gerar o ZIP portátil para distribuição
 
