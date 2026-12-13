@@ -40,7 +40,7 @@ def _multiplicar(esquerda, direita):
 
 def _potencia(base, expoente):
     if type(base) is not int or type(expoente) is not int or expoente < 0:
-        return base ** expoente
+        return math.pow(base, expoente)
     if -1 <= base <= 1:
         if base == -1:
             return -1 if expoente % 2 else 1
@@ -90,11 +90,11 @@ def analisar(expressao, variaveis=("x",)):
         raise LimiteExpressao(ERRO_ESTRUTURA) from erro
 
     # Valida a estrutura antes de percorrê-la recursivamente para avaliar ou exibir.
-    pendentes = [(raiz, 1)]
+    pendentes = [(raiz, 1, None)]
     quantidade = 0
     nomes_validos = {*variaveis, *CONSTANTES, *FUNCOES}
     while pendentes:
-        no, profundidade = pendentes.pop()
+        no, profundidade, pai = pendentes.pop()
         quantidade += 1
         if quantidade > MAX_NOS or profundidade > MAX_PROFUNDIDADE:
             raise LimiteExpressao(ERRO_ESTRUTURA)
@@ -105,13 +105,16 @@ def analisar(expressao, variaveis=("x",)):
                 _limitar_inteiro(no.value)
             elif type(no.value) is not float or not math.isfinite(no.value):
                 raise ValueError("Use apenas números finitos.")
-        if isinstance(no, ast.Name) and no.id not in nomes_validos:
-            raise ValueError(f"Nome não permitido: {no.id}.")
+        if isinstance(no, ast.Name):
+            if no.id not in nomes_validos:
+                raise ValueError(f"Nome não permitido: {no.id}.")
+            if no.id in FUNCOES and not (isinstance(pai, ast.Call) and pai.func is no):
+                raise ValueError(f"Informe um argumento para {no.id}.")
         if isinstance(no, ast.Call):
             if (not isinstance(no.func, ast.Name) or no.func.id not in FUNCOES
                     or len(no.args) != 1 or no.keywords):
                 raise ValueError("Use funções matemáticas com um argumento.")
-        pendentes.extend((filho, profundidade + 1) for filho in ast.iter_child_nodes(no))
+        pendentes.extend((filho, profundidade + 1, no) for filho in ast.iter_child_nodes(no))
     return raiz
 
 
@@ -122,8 +125,6 @@ def _compilar(no, indices):
         if no.id in indices:
             indice = indices[no.id]
             return lambda valores: valores[indice]
-        if no.id not in CONSTANTES:
-            raise ValueError(f"Informe um argumento para {no.id}.")
         return lambda valores: CONSTANTES[no.id]
     if isinstance(no, ast.UnaryOp):
         avaliar = _compilar(no.operand, indices)

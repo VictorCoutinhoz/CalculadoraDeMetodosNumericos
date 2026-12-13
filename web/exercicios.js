@@ -6,7 +6,6 @@ let catalogSource = null;
 let catalogAvailable = false;
 let selectedRecord = null;
 let editorDraft = null;
-let calculatorEditorDraft = null;
 let recordToDelete = null;
 const editorFields = {
   nome: "editor-nome",
@@ -26,6 +25,9 @@ function mudarVista(area, focus = false) {
     if (active && focus) tab.focus();
   }
   document.body.dataset.area = area;
+  if (area === "exercicios") {
+    $("lista-exercicios").querySelector('[aria-pressed="true"]')?.scrollIntoView({block: "nearest"});
+  }
 }
 
 for (const area of areas) $("aba-" + area).addEventListener("click", () => mudarVista(area));
@@ -80,12 +82,10 @@ function searchMatches(record) {
     search.split(/\s+/).every(word => fields.includes(word));
 }
 
-function renderExerciseList() {
+function renderExerciseList(preferredId = selectedRecord?.id) {
   if (!catalogAvailable) return;
   const filtered = exerciseRecords.filter(searchMatches);
-  if (selectedRecord && !filtered.some(record => record.id === selectedRecord.id)) {
-    renderExerciseCard(null);
-  }
+  const selected = filtered.find(item => item.id === preferredId) || filtered[0] || null;
   $("lista-status").textContent = filtered.length
     ? filtered.length + (filtered.length === 1 ? " exercício" : " exercícios")
     : $("filtro-origem").value === "pessoal" && !$("busca-exercicios").value.trim()
@@ -95,10 +95,10 @@ function renderExerciseList() {
     const button = element("button", undefined, "exercicio-item");
     button.type = "button";
     button.dataset.id = record.id;
-    button.setAttribute("aria-pressed", String(selectedRecord?.id === record.id));
     button.append(element("span", record.nome), element("small", methodTitles[record.metodo]));
     return button;
   }));
+  renderExerciseCard(selected);
 }
 
 function relatedExercise(record) {
@@ -122,12 +122,17 @@ function renderExerciseCard(record, focus = false) {
       ? `Notas de aula · ${catalogSource?.autor || "Ranon de Souza Gomes"} · p. ${origem.pagina_impressa}`
       : "Exemplo da calculadora";
   $("ficha-titulo").textContent = record.nome;
-  $("ficha-metodo").textContent = methodTitles[record.metodo];
+  renderExerciseData($("ficha-dados"), record);
   $("ficha-referencia").textContent = record.referencia || "";
   $("ficha-referencia").hidden = !record.referencia;
-  renderizarEnunciado($("ficha-enunciado"), record.enunciado_latex || "Confira a expressão e os dados na calculadora.");
-  $("ficha-como-usar").textContent = record.como_usar ||
-    "Abra na calculadora para carregar os dados. Após calcular, consulte Resolução e Tabela.";
+  $("ficha-enunciado-titulo").hidden = !record.enunciado_latex;
+  $("ficha-enunciado").hidden = !record.enunciado_latex;
+  renderizarEnunciado($("ficha-enunciado"), record.enunciado_latex || "");
+  $("ficha-instrucoes").hidden = !record.como_usar;
+  $("ficha-instrucoes").open = false;
+  $("ficha-como-usar").textContent = record.como_usar || "";
+  $("ficha-exercicio").scrollTop = 0;
+  $("ficha-editar").textContent = exerciseCategory(record) === "exemplo" ? "Editar exemplo" : "Editar exercício";
   $("ficha-observacao-campo").hidden = !record.observacao;
   $("ficha-observacao").textContent = record.observacao || "";
   $("ficha-editar").hidden = !isPersonal(record);
@@ -154,8 +159,13 @@ async function loadExerciseCatalog() {
   }
 }
 
-$("busca-exercicios").addEventListener("input", renderExerciseList);
-$("filtro-origem").addEventListener("change", renderExerciseList);
+function filterExercises() {
+  $("catalogo-status").textContent = "";
+  renderExerciseList();
+}
+
+$("busca-exercicios").addEventListener("input", filterExercises);
+$("filtro-origem").addEventListener("change", filterExercises);
 $("lista-exercicios").addEventListener("click", event => {
   const button = event.target.closest("button[data-id]");
   if (button) renderExerciseCard(exerciseRecords.find(item => item.id === button.dataset.id), true);
@@ -168,8 +178,9 @@ $("ficha-relacionado").addEventListener("click", () => {
   renderExerciseCard(related, true);
 });
 
-function openCalculator(record) {
-  if (!canReplaceCalculator()) return false;
+async function openCalculator(record) {
+  if (!await canReplaceCalculator()) return false;
+  creatingExercise = !record;
   chooseMethod(record?.metodo || $("metodo").value, record);
   $("status-salvamento").textContent = "";
   mudarVista("calculadora");
@@ -180,13 +191,26 @@ function openCalculator(record) {
 $("ficha-usar").addEventListener("click", () => openCalculator(selectedRecord));
 $("ficha-resolver").addEventListener("click", async () => {
   const record = selectedRecord;
-  if (!openCalculator(record)) return;
+  if (!await openCalculator(record)) return;
   selectResultView("quadro");
   if (record.metodo === "newton" && !await derivarFormulario()) return;
   await executarCalculo();
   if (lastResult) $("result-title").focus({preventScroll: true});
 });
 $("novo-exercicio").addEventListener("click", () => openCalculator(null));
+
+function selectSavedExercise(record) {
+  $("filtro-origem").value = "pessoal";
+  $("busca-exercicios").value = "";
+  renderExerciseList(record.id);
+}
+
+$("ver-salvo").addEventListener("click", () => {
+  if (!isPersonal(currentExercise)) return;
+  selectSavedExercise(currentExercise);
+  mudarVista("exercicios", true);
+  $("ficha-titulo").focus();
+});
 
 function renderEditorPreview() {
   const text = $("editor-enunciado").value;
@@ -198,68 +222,107 @@ function readEditorFields() {
   return Object.fromEntries(Object.entries(editorFields).map(([key, id]) => [key, $(id).value]));
 }
 
-function renderEditorData({metodo, configuracao}) {
+async function renderExerciseData(list, {metodo, configuracao}) {
   const {funcao, formato_funcao, a, b, p0, criterio, iteracoes, tolerancia, limite, alfa, h, inicio, iniciais, exata} = configuracao;
-  const root = metodo === "bissecao" || metodo === "newton";
-  const values = [["Método", methodTitles[metodo]], [formato_funcao === "latex" ? "Função em LaTeX" : "Função", funcao],
-    ["Limite inferior · a", a], ["Limite superior · b", b], ["Aproximação inicial · p₀", p0]];
-  if (root) {
-    if (criterio === "tolerancia") values.push(["Tolerância", tolerancia], ["Máximo de iterações", limite]);
-    else values.push(["Iterações solicitadas", iteracoes]);
+  list.replaceChildren();
+
+  function add(label, value) {
+    if (value == null || value === "") return;
+    const item = element("dd", Array.isArray(value) ? value.join("\n") : value);
+    list.append(element("dt", label), item);
+    return item;
+  }
+
+  add("Método", methodTitles[metodo]);
+  const expression = add(metodo === "sistemas" ? "Sistema" : "Função", funcao);
+  if (metodo === "newton") add("Aproximação inicial", p0);
+  else {
+    const separator = [a, b].some(value => String(value).includes(",")) ? "; " : ", ";
+    add("Intervalo", "[" + [a, b].join(separator) + "]");
+  }
+  if (metodo === "bissecao" || metodo === "newton") {
+    if (criterio === "iteracoes") {
+      add("Iterações", iteracoes ?? exerciseDefaults.iteracoes);
+    } else {
+      const tolerance = add("Tolerância", tolerancia ?? exerciseDefaults.tolerancia);
+      const text = tolerance.textContent;
+      if (/^10\^-?\d+$/.test(text)) {
+        tolerance.replaceChildren(noDoQuadro("math", expressaoDoQuadro(text)));
+        tolerance.title = text;
+      }
+      add("Máximo de iterações", limite ?? exerciseDefaults.limite);
+    }
   } else {
-    values.push([metodo === "sistemas" ? "Condições iniciais" : "Condição inicial · y(a)", alfa], ["Tamanho do passo · h", h]);
+    add(metodo === "sistemas" ? "Condições iniciais" : "Condição inicial · y(a)", alfa);
+    add("Passo · h", h);
     if (metodo === "adams") {
       const start = inicio || (String(iniciais ?? "").trim() ? "informar" : "rk4");
-      values.push(["Inicialização de Adams", adamsStartLabels[start]]);
-      if (start === "informar") values.push(["Valores w₁, w₂ e w₃", iniciais]);
+      add("Início de Adams", adamsStartLabels[start]);
+      if (start === "informar") add("Valores w₁, w₂ e w₃", iniciais);
     }
-    values.push(["Solução exata", exata]);
+    add("Solução exata", exata);
   }
-  $("editor-dados-lista").replaceChildren(...values.flatMap(([label, value]) => {
-    if (value == null || value === "") return [];
-    return [element("dt", label), element("dd", Array.isArray(value) ? value.join("\n") : value)];
-  }));
+
+  if (!expression) return;
+  try {
+    const {linhas} = await postCalculation("/api/notacao-funcao", {funcao, metodo, formato_funcao});
+    if (expression.isConnected && linhas.length) {
+      expression.title = funcao;
+      expression.replaceChildren(...linhas.map(criarLinhaNotacao));
+    }
+  } catch {
+    expression.textContent = funcao;
+  }
 }
 
 function openEditor(record, configuracao, {duplicate = false, fromCalculator = false} = {}) {
   const atualizar = !duplicate && isPersonal(record);
   const categoria = exerciseCategory(record);
-  const kind = categoria === "exemplo" ? "exemplo" : "exercício";
-  const suffix = duplicate ? " (cópia)" : !atualizar && exerciseVaries() ? " · variação" : "";
+  const variation = fromCalculator && !atualizar && exerciseVaries();
+  const suffix = duplicate ? " (cópia)" : variation ? " · variação" : "";
   const originPage = record?.origem.pagina_impressa;
   editorDraft = {
     id: atualizar ? record.id : null,
     metodo: record?.metodo || $("metodo").value,
     configuracao,
-    como_usar: record?.como_usar || "",
+    como_usar: variation ? "" : record?.como_usar || "",
     fromCalculator,
+    duplicate,
   };
-  $("editor-titulo").textContent = duplicate ? `Duplicar ${kind}` : `${atualizar ? "Editar" : "Salvar"} ${kind}`;
-  $("editor-confirmar").textContent = duplicate ? "Salvar cópia" : "Salvar ficha";
   $("editor-nome").value = record ? record.nome.slice(0, $("editor-nome").maxLength - suffix.length) + suffix : "";
   $("editor-categoria").value = categoria;
   $("editor-referencia").value = record?.referencia ||
     (originPage ? `Notas de aula, ${catalogSource?.autor || "Ranon de Souza Gomes"}, p. ${originPage}` : "");
-  $("editor-enunciado").value = record?.enunciado_latex || "";
+  $("editor-enunciado").value = variation ? "" : record?.enunciado_latex || "";
   $("editor-nota").value = record?.observacao || "";
   $("editor-erro").textContent = "";
   editorDraft.initialFields = readEditorFields();
-  $("editor-dados").open = false;
+  $("editor-detalhes").open = atualizar && !fromCalculator;
   if (fromCalculator) {
     const resume = calculatorEditorDraft;
     calculatorEditorDraft = null;
     if (resume && resume.baseline === initialFormInputs && resume.metodo === editorDraft.metodo && resume.id === editorDraft.id) {
       for (const [field, id] of Object.entries(editorFields)) $(id).value = resume.fields[field];
       editorDraft.initialFields = resume.initialFields;
-      $("editor-dados").open = resume.showData;
+      $("editor-detalhes").open = resume.detailsOpen;
     }
   }
-  $("editor-editar-dados").hidden = !fromCalculator;
-  renderEditorData(editorDraft);
+  $("editor-editar-dados").hidden = duplicate;
+  updateEditorLabels();
+  renderExerciseData($("editor-dados-lista"), editorDraft);
   renderEditorPreview();
   $("editor-exercicio").showModal();
+  $("editor-nome").closest(".editor-fields").scrollTop = 0;
 }
 
+function updateEditorLabels() {
+  const kind = $("editor-categoria").value === "exemplo" ? "exemplo" : "exercício";
+  const {duplicate, id} = editorDraft;
+  $("editor-titulo").textContent = duplicate ? "Salvar cópia" : (id ? "Editar " : "Novo ") + kind;
+  $("editor-confirmar").textContent = duplicate ? "Salvar cópia" : (id ? "Atualizar " : "Salvar ") + kind;
+}
+
+$("editor-categoria").addEventListener("change", updateEditorLabels);
 $("salvar-exercicio").addEventListener("click", () => {
   if (!form.reportValidity()) return;
   const {metodo, exata, ...configuracao} = formInputs();
@@ -276,32 +339,42 @@ $("ficha-duplicar").addEventListener("click", () => {
   if (selectedRecord) openEditor(selectedRecord, selectedRecord.configuracao, {duplicate: true});
 });
 $("editor-enunciado").addEventListener("input", renderEditorPreview);
-$("editor-editar-dados").addEventListener("click", () => {
-  if (!editorDraft.fromCalculator || $("editor-confirmar").disabled) return;
-  const {id, metodo, initialFields} = editorDraft;
-  calculatorEditorDraft = {id, metodo, initialFields, baseline: initialFormInputs,
-    fields: readEditorFields(), showData: $("editor-dados").open};
+$("editor-editar-dados").addEventListener("click", async () => {
+  if ($("editor-confirmar").disabled) return;
+  const {id, metodo, initialFields, fromCalculator} = editorDraft;
+  if (!fromCalculator && !await openCalculator(selectedRecord)) return;
+  calculatorEditorDraft = {
+    id, metodo, initialFields, baseline: initialFormInputs,
+    fields: readEditorFields(), detailsOpen: $("editor-detalhes").open,
+  };
   $("editor-exercicio").close();
-  $("status-salvamento").textContent = `Use ${$("salvar-exercicio").textContent} para retomar a ficha.`;
+  $("status-salvamento").textContent = "Ao salvar, você voltará ao exercício em edição.";
+  $("ver-salvo").hidden = true;
   $("funcao").focus();
 });
 
-function canCloseEditor() {
-  if ($("editor-confirmar").disabled) return false;
-  const changed = Object.entries(readEditorFields()).some(([key, value]) => value !== editorDraft.initialFields[key]);
-  return !changed || window.confirm("Descartar as alterações na ficha?");
+function changedFields() {
+  return Object.fromEntries(Object.entries(readEditorFields())
+    .filter(([key, value]) => value !== editorDraft.initialFields[key]));
 }
 
-$("editor-cancelar").addEventListener("click", () => {
-  if (canCloseEditor()) $("editor-exercicio").close();
-});
+async function cancelEditor() {
+  if ($("editor-confirmar").disabled) return;
+  if (Object.keys(changedFields()).length && !await confirmDiscard()) return;
+  $("editor-exercicio").close();
+}
+
+$("editor-cancelar").addEventListener("click", cancelEditor);
 $("editor-form").addEventListener("submit", async event => {
   event.preventDefault();
   if ($("editor-confirmar").disabled) return;
-  const {id, metodo, configuracao, como_usar} = editorDraft;
-  const payload = {
-    metodo, configuracao, como_usar, ...readEditorFields(),
-  };
+  const {id, metodo, configuracao, como_usar, fromCalculator} = editorDraft;
+  const payload = id ? changedFields() : {como_usar, ...readEditorFields()};
+  if (!id || (fromCalculator && exerciseVaries())) Object.assign(payload, {metodo, configuracao});
+  if (!Object.keys(payload).length) {
+    $("editor-exercicio").close();
+    return;
+  }
   $("editor-confirmar").disabled = true;
   $("editor-editar-dados").disabled = true;
   $("editor-cancelar").disabled = true;
@@ -311,23 +384,32 @@ $("editor-form").addEventListener("submit", async event => {
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify(payload),
     });
-    exerciseRecords = [...exerciseRecords.filter(item => item.id !== saved.id), saved];
+    exerciseRecords = id
+      ? exerciseRecords.map(item => item.id === saved.id ? saved : item)
+      : [saved, ...exerciseRecords];
     catalogAvailable = true;
-    const kind = exerciseCategory(saved) === "exemplo" ? "Exemplo" : "Exercício";
     $("editor-exercicio").close();
-    if (!$("exercicios").hidden) {
-      $("filtro-origem").value = "pessoal";
-      $("busca-exercicios").value = "";
-      renderExerciseList();
-      renderExerciseCard(saved, true);
-      if (currentExercise?.id === saved.id) showExerciseContext(saved, true);
-      $("catalogo-status").textContent = id ? "Ficha atualizada." : "Cópia salva em Meus exercícios.";
-    } else {
-      const exata = saved.configuracao.exata;
-      $("exata").value = Array.isArray(exata) ? exata.join("\n") : exata || "";
+    selectSavedExercise(saved);
+    $("catalogo-status").textContent = "";
+    const sameExercise = currentExercise?.id === saved.id;
+    const updatedElsewhere = sameExercise && !payload.configuracao &&
+      (currentExercise.metodo !== saved.metodo ||
+       JSON.stringify(currentExercise.configuracao) !== JSON.stringify(saved.configuracao));
+    if (updatedElsewhere && !exerciseVaries() && !calculatorEditorDraft) {
+      chooseMethod(saved.metodo, saved);
+    } else if (fromCalculator) {
       showExerciseContext(saved);
-      renderExerciseList();
-      $("status-salvamento").textContent = `${kind} salvo em Meus exercícios.`;
+      resetReferences();
+    } else if (sameExercise) {
+      showExerciseContext(saved, true);
+    }
+    if (fromCalculator) {
+      $("status-salvamento").textContent = id ? "Alterações salvas." : "Exercício salvo.";
+      $("ver-salvo").hidden = false;
+    } else {
+      $("catalogo-status").textContent = id ? "Alterações salvas." : "Cópia salva em Meus exercícios.";
+      $("ficha-titulo").focus();
+      $("lista-exercicios").querySelector('[aria-pressed="true"]')?.scrollIntoView({block: "nearest"});
     }
   } catch (error) {
     $("editor-erro").textContent = error instanceof TypeError
@@ -339,7 +421,8 @@ $("editor-form").addEventListener("submit", async event => {
   }
 });
 $("editor-exercicio").addEventListener("cancel", event => {
-  if (!canCloseEditor()) event.preventDefault();
+  event.preventDefault();
+  cancelEditor();
 });
 
 $("ficha-excluir").addEventListener("click", () => {
@@ -363,6 +446,8 @@ $("excluir-form").addEventListener("submit", async event => {
     const {excluido} = await fetchApi("/api/exercicios/" + encodeURIComponent(recordToDelete.id), {method: "DELETE"});
     exerciseRecords = exerciseRecords.filter(item => item.id !== excluido);
     if (currentExercise?.id === excluido) {
+      calculatorEditorDraft = null;
+      $("ver-salvo").hidden = true;
       showExerciseContext(null, true);
       initialFormInputs = null;
       $("status-salvamento").textContent = "Ficha excluída. Os dados continuam na calculadora.";

@@ -79,6 +79,7 @@ function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = fa
     return [...board, target + " = " + value + " (valor inicial informado)"];
   }
   const [, time, ...previous] = linhas[index - 1];
+  const nextTime = values[0];
   const w = format(previous[component]);
   const seed = metodo === "adams" && index < 4;
   const h = seed ? (linhas[3][1] - linhas[0][1]) / 3 : result.h;
@@ -100,7 +101,7 @@ function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = fa
     const [k1, k2] = stages;
     const middle = metodo === "ponto_medio";
     writeStage("k1", [time, previous[0]], k1);
-    writeStage("k2", [time + (middle ? h / 2 : h), previous[0] + (middle ? h * k1 / 2 : h * k1)], k2);
+    writeStage("k2", [middle ? time + h / 2 : nextTime, previous[0] + (middle ? h * k1 / 2 : h * k1)], k2);
     update = stepSize + " × (" + (middle ? format(k2) : format(k1) + " + " + format(k2)) + ")" +
       (middle ? "" : " / 2");
   } else if (metodo === "adams" && !seed) {
@@ -115,7 +116,7 @@ function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = fa
       : stepSize + " × (55 × (" + f0 + ") − 59 × (" + f1 + ") + 37 × (" + f2 + ") − 9 × (" + f3 + ")) / 24";
   } else {
     const increments = system ? stages : stages.map(value => [value]);
-    const times = [time, time + h / 2, time + h / 2, time + h];
+    const times = [time, time + h / 2, time + h / 2, nextTime];
     increments.forEach((increment, i) => {
       const stageValues = i === 0 ? previous
         : previous.map((value, j) => value + increments[i - 1][j] / (i === 3 ? 1 : 2));

@@ -8,7 +8,7 @@
   --gold: #F4CB66;
   --rule: #996319;
   --accent: #2F6347;
-  --alert: #A35721;
+  --alert: #90481A;
   --muted: #536358;
   --line: #C7D2C9;
   --control-border: #758774;
@@ -23,6 +23,27 @@
 
 * {
   box-sizing: border-box;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--action-ink);
+}
+
+:root {
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  scrollbar-color: var(--control-border) transparent;
+  scrollbar-width: thin;
+}
+
+:where(input, textarea, select, button, fieldset, .workspace > *, .field) {
+  min-width: 0;
+}
+
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 body {
@@ -112,7 +133,6 @@ select:focus-visible, .table-scroll:focus-visible {
 .method {
   width: 100%;
   border: 0;
-  border-inline-start: 3px solid transparent;
   border-radius: 5px;
   background: transparent;
   color: var(--inverse);
@@ -133,7 +153,7 @@ select:focus-visible, .table-scroll:focus-visible {
 
 .method.active {
   background: var(--nav-active, color-mix(in srgb, var(--inverse) 13%, transparent));
-  border-inline-start-color: var(--gold);
+  color: var(--gold);
   font-weight: 600;
 }
 
@@ -166,6 +186,15 @@ main {
 
 .input-panel {
   padding: 19px;
+}
+
+#input-title {
+  margin-bottom: 10px;
+}
+
+#exercicio-contexto,
+.exercise-variation:not(:empty) {
+  margin: 0 0 10px;
 }
 
 .method-header {
@@ -399,7 +428,7 @@ input::placeholder, textarea::placeholder {
 }
 
 .secondary:hover {
-  background: #A3B18A40;
+  background: var(--raised);
 }
 
 .formula-preview {
@@ -428,11 +457,33 @@ input::placeholder, textarea::placeholder {
   font-size: 12px;
 }
 
-.form-footnote {
-  text-align: center;
+.save-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
   color: var(--muted);
-  font-size: 12px;
-  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+#ver-salvo {
+  padding-left: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#aviso-referencia {
+  color: var(--alert);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#funcao-previa-erro:not([hidden]) + #function-help {
+  display: none;
+}
+
+.compact-method {
+  display: none;
 }
 
 .form-footnote code {
@@ -471,29 +522,28 @@ input::placeholder, textarea::placeholder {
   font-weight: 700;
 }
 
-.board-step,
-.board-variable {
+.board-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.board-step {
   display: flex;
   align-items: center;
-  gap: 8px 12px;
+  gap: 6px;
+  color: var(--muted);
   font-size: 13px;
 }
 
-.board-step input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.board-variable {
-  margin-bottom: 8px;
-}
-
-.board-variable select {
+.board-step select {
   width: auto;
   min-width: 64px;
+  min-height: 36px;
+  padding-block: 5px;
+  background: var(--paper);
+  font: 600 14px var(--mono);
 }
 
 .bisection-visual {
@@ -501,25 +551,6 @@ input::placeholder, textarea::placeholder {
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 8px;
-}
-
-.bisection-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-
-.bisection-heading label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.bisection-heading select {
-  width: auto;
-  min-width: 64px;
 }
 
 .bisection-track {
@@ -670,7 +701,7 @@ input::placeholder, textarea::placeholder {
 
 .error-box {
   border: 1px solid var(--alert);
-  background: #BC6C251A;
+  background: color-mix(in srgb, var(--alert) 10%, var(--paper));
   border-radius: 8px;
   padding: 16px;
   margin-top: 20px;
@@ -699,7 +730,7 @@ input::placeholder, textarea::placeholder {
   gap: 8px 12px;
 }
 
-.calculation-sequence-heading span {
+#calculo-etapa {
   color: var(--muted);
   font: 12px/1.4 var(--mono);
 }
@@ -779,6 +810,11 @@ input::placeholder, textarea::placeholder {
   }
 }
 
+.calculation-sequence-actions .primary {
+  width: auto;
+  padding: 8px 14px;
+}
+
 .calculation-sequence-actions button {
   min-height: 44px;
 }
@@ -820,7 +856,7 @@ input::placeholder, textarea::placeholder {
   display: block;
   font: clamp(27px, 3vw, 44px)/1.2 var(--mono);
   color: var(--gold);
-  letter-spacing: -.045em;
+  letter-spacing: -.03em;
   margin-top: 4px;
   overflow-wrap: anywhere;
 }
@@ -1074,10 +1110,6 @@ tbody tr:last-child td {
     padding-block: 8px;
   }
 
-  .form-actions .form-footnote {
-    margin-top: 6px;
-  }
-
   .table-scroll {
     max-height: none;
   }
@@ -1163,23 +1195,25 @@ tbody tr:last-child td {
 
 :root[data-tema="escuro"] {
   color-scheme: dark;
-  --canvas: #101b17;
-  --paper: #192822;
-  --surface: #a9bfae;
-  --raised: #253a30;
-  --ink: #e8f1ea;
-  --display: #101e18;
-  --gold: #f4cb66;
-  --rule: #d0a450;
-  --accent: #a0c9ad;
-  --alert: #ffc28e;
-  --muted: #aebfb3;
-  --line: #3a5146;
-  --control-border: #789084;
-  --sidebar: #14231d;
-  --inverse: #f2f7f3;
-  --sidebar-label: #a9bfae;
-  --action-ink: #102116;
+  --canvas: #0b1422;
+  --paper: #121f31;
+  --raised: #1b2d44;
+  --surface: #b5cfeb;
+  --ink: #e8eff9;
+  --muted: #acbed6;
+  --display: #091527;
+  --inverse: #eef5ff;
+  --gold: #9ad9ff;
+  --rule: #9dc8ff;
+  --accent: #83bdff;
+  --action-ink: #071d38;
+  --alert: #ffba91;
+  --line: #30455f;
+  --control-border: #5e7898;
+  --sidebar: #091322;
+  --sidebar-label: #9fb7d4;
+  --nav-active: #1d3d61;
+  --table-final: #203b59;
 }
 
 :root[data-tema="doutor"] {
@@ -1406,7 +1440,6 @@ dialog :is(input, textarea, select) {
   color: var(--ink);
   border: 0;
   border-top: 1px solid var(--line);
-  border-left: 3px solid transparent;
   padding: 10px;
   text-align: left;
   overflow-wrap: anywhere;
@@ -1417,12 +1450,11 @@ dialog :is(input, textarea, select) {
 }
 
 .exercicio-item[aria-pressed="true"] {
-  border-left-color: var(--accent);
+  font-weight: 600;
   background: var(--raised);
 }
 
-.exercicio-item small,
-.library-method {
+.exercicio-item small {
   display: block;
   color: var(--muted);
 }
@@ -1458,7 +1490,7 @@ dialog {
 }
 
 dialog::backdrop {
-  background: #07171585;
+  background: color-mix(in srgb, var(--display) 65%, transparent);
 }
 
 dialog form {
@@ -1476,12 +1508,46 @@ dialog h2 {
   background: var(--raised);
 }
 
+#editor-exercicio {
+  width: min(100% - 24px, 570px);
+  padding: 12px;
+  max-height: 92dvh;
+  overflow: hidden;
+}
+
+#editor-form {
+  max-height: calc(92dvh - 26px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  --inset: clamp(4px, 3vw - 12px, 14px);
+}
+
+#editor-form h2 {
+  margin: 0;
+  padding: 10px var(--inset) 12px;
+  font-size: 23px;
+}
+
+.editor-fields {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px var(--inset) 16px;
+}
+
+#editor-nome {
+  font: 500 16px var(--sans);
+}
+
 .editor-data {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(120px, 35%) minmax(0, 1fr);
+  gap: 10px 16px;
   align-items: baseline;
-  gap: 6px 14px;
-  margin: 8px 0 0;
+  padding: 14px 0;
+  margin: 12px 0;
+  border-block: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
 }
 
 .editor-data dt {
@@ -1493,6 +1559,84 @@ dialog h2 {
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-line;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.editor-data .quadro-linha {
+  font-size: 17px;
+  padding: 0;
+}
+
+.editor-data math {
+  font-size: 1.1em;
+}
+
+#editor-detalhes summary {
+  padding: 4px 0;
+}
+
+#editor-detalhes summary span {
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+#editor-detalhes[open] summary {
+  margin-bottom: 12px;
+}
+
+#editor-detalhes .field:last-child {
+  margin-bottom: 0;
+}
+
+#editor-detalhes .field-grid .field {
+  margin-bottom: 16px;
+}
+
+.editor-footer {
+  border-top: 1px solid var(--line);
+  padding: 14px var(--inset) 2px;
+}
+
+#editor-erro {
+  color: var(--alert);
+  font-size: 14px;
+  margin: 0 0 12px;
+  max-height: 15dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.editor-footer .library-actions {
+  justify-content: flex-end;
+}
+
+.editor-footer button {
+  min-height: 44px;
+  padding-block: 8px;
+}
+
+#editor-editar-dados {
+  margin-right: auto;
+  padding-left: 0;
+}
+
+#descartar p {
+  margin: 0 0 10px;
+}
+
+.library-detail h2, .exercise-context summary {
+  overflow-wrap: anywhere;
+}
+
+.library-detail h2 {
+  margin-bottom: 4px;
+}
+
+#ficha-instrucoes {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 12px;
 }
 
 @media (min-height: 520px) {
@@ -1503,11 +1647,196 @@ dialog h2 {
     flex-direction: column;
   }
   .library-grid {
+    grid-template-rows: minmax(0, 1fr);
     flex: 1;
     min-height: 0;
   }
   .library-detail {
     max-height: 100%;
     overflow: auto;
+  }
+}
+
+@media (max-width: 980px) {
+  .sidebar {
+    display: none;
+  }
+
+  main {
+    margin-left: 0;
+    padding: 12px 16px 16px;
+  }
+
+  .compact-method {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    color: var(--muted);
+  }
+
+  .compact-method select {
+    max-width: 320px;
+    min-height: 40px;
+  }
+
+  #method-title {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 720px), (max-height: 620px) and (max-width: 980px) {
+  main {
+    height: auto;
+  }
+
+  .workspace, .library-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 14px;
+  }
+
+  .form-fields, #painel-quadro, .library-detail {
+    overflow: visible;
+  }
+
+  .library-list {
+    max-height: max(310px, 50dvh);
+  }
+
+  .table-scroll {
+    max-height: 65dvh;
+  }
+
+  .input-panel, .output-panel, .library-list, .library-detail {
+    padding: 14px;
+  }
+
+  .method-header {
+    display: block;
+    margin-bottom: 12px;
+    padding: 0;
+    border: 0;
+  }
+
+  #method-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .method-rule {
+    max-width: 100%;
+    font-size: 14px;
+  }
+
+  .compact-method select {
+    max-width: none;
+  }
+
+  .library-header {
+    margin: 0 0 12px;
+  }
+
+  .library-header h1 {
+    font-size: 25px;
+  }
+
+  .form-buttons button, .library-actions button {
+    min-height: 44px;
+  }
+
+  .library-filters {
+    gap: 8px;
+  }
+
+  .output-top {
+    flex-wrap: wrap;
+  }
+
+  .form-fields {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  main {
+    padding-inline: 10px;
+  }
+
+  .app-top, .app-tabs {
+    gap: 2px;
+  }
+
+  .app-tabs button {
+    padding: 10px 7px;
+  }
+
+  .theme-control {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .theme-control select {
+    padding: 6px;
+  }
+
+  .field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .format-field, #editor-detalhes .field-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .library-header .primary {
+    padding-inline: 10px;
+  }
+
+  .editor-data {
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .editor-data dt {
+    overflow-wrap: anywhere;
+  }
+
+  .editor-footer {
+    padding: 10px 0 0;
+  }
+
+  #editor-editar-dados {
+    width: 100%;
+    padding: 4px;
+    min-height: 34px;
+  }
+
+  .editor-footer .primary {
+    flex: 1;
+    padding-inline: 8px;
+  }
+
+  .calculation-sequence {
+    padding: 12px;
+  }
+
+  .calculation-sequence-actions {
+    gap: 6px;
+  }
+}
+
+@media (max-height: 420px) {
+  #editor-form h2 {
+    padding-block: 0 8px;
+    font-size: 18px;
+  }
+
+  .editor-footer {
+    padding-block: 6px 0;
   }
 }

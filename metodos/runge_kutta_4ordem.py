@@ -44,7 +44,7 @@ def runge_kutta_4ordem(funcao, a, b, alfa, n, historico=None, *, quadro=None):
         k2 = h * avaliar(t + h/2, w + k1/2)
         k3 = h * avaliar(t + h/2, w + k2/2)
         # Uso k3 para chegar ao fim do passo e fazer a quarta conta.
-        k4 = h * avaliar(t + h, w + k3)
+        k4 = h * avaliar(proximo_t, w + k3)
         # Na fórmula do RK4, as duas contas do meio entram duas vezes cada. (Passo 4)
         # Divido a soma por seis e acrescento essa mudança ao w do começo do passo.
         w = w + (k1 + 2*k2 + 2*k3 + k4)/6

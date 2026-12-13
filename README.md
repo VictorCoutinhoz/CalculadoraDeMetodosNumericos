@@ -18,11 +18,12 @@ O pacote é para computadores com **Windows 10 ou 11 de 64 bits**. Ele já vem c
 2. Confira o enunciado e clique em **Ver resolução**. A terceira aproximação é **0,625**.
 3. Abra **Tabela** para ver o resultado de cada passo.
 
-No quadro, use **Próxima linha** para acompanhar uma conta por vez. Na tabela, o número de cada iteração abre a etapa correspondente.
+No quadro, use **Próxima linha** para mostrar uma conta por vez. Ao terminar a etapa, avance com **Próxima iteração** ou **Próximo passo**. A resposta aparece quando você escolhe **Ver resultado** ou **Ver resultado final**. Para rever uma etapa, use o seletor no alto do quadro ou clique no número da linha na tabela.
 
 ## Guardar e compartilhar seus cálculos
 
-- **Guardar um exercício.** Use **Salvar exercício** para guardar os dados, o enunciado e as anotações. Você também pode classificar o item como exemplo de aula, incluir uma referência ou guardar uma cópia. Abra **Meus exercícios** para retomar, editar ou excluir um item pessoal.
+- **Criar um exercício.** Em **Exercícios**, clique em **Novo exercício**. Selecione o método e preencha a função e os valores. Clique em **Salvar exercício**, dê um título e confira o resumo. Use **Mais detalhes** para incluir o enunciado, a categoria, a referência e as anotações.
+- **Editar ou duplicar.** Em **Meus exercícios**, abra **Editar exercício** para mudar o título ou as anotações. Para alterar a função ou os parâmetros, clique em **Editar cálculo** e depois em **Atualizar exercício**. Use **Salvar cópia** quando quiser preservar o original.
 - **Usar a tabela em uma planilha.** Na aba **Tabela**, clique em **Copiar tabela** e cole os valores na planilha.
 - **Levar a resolução para um documento LaTeX.** Em **Exportar LaTeX**, escolha o conteúdo e clique em **Baixar .tex** para salvar o arquivo ou em **Copiar código** para colar em um editor.
 
@@ -42,11 +43,11 @@ Para fazer uma cópia de segurança, feche a janela do terminal, abra o Explorad
 <details>
 <summary>Como digitar funções e fórmulas</summary>
 
-Na **Calculadora**, digite uma função como `sqrt(x) - cos(x)` ou escolha o formato **LaTeX** e use `\sqrt{x}-\cos(x)`. Para escrever uma fórmula dentro de um enunciado, coloque-a entre `$…$` ou em um bloco `\[…\]`.
+Na **Calculadora**, digite uma função como `sqrt(x) - cos(x)` ou escolha o formato **LaTeX** e use `\sqrt{x}-\cos(x)`. Use parênteses para explicitar os argumentos. Por exemplo, `\cos(\pi x)` calcula o cosseno de πx e `\cos(\pi) \cdot x` multiplica o cosseno de π por x. Para escrever uma fórmula dentro de um enunciado, coloque-a entre `$…$` ou em um bloco `\[…\]`.
 
 Para sistemas, escreva uma função por linha e separe as condições iniciais com ponto e vírgula. Nas equações diferenciais, escolha um passo que divida o intervalo em partes iguais. O limite comum é de 5.000 passos. Sistemas grandes e expressões mais complexas têm limites de custo adicionais. Se a calculadora pedir um cálculo menor, divida o intervalo ou reduza o número de passos.
 
-Em Adams–Bashforth, os valores iniciais `w₁`, `w₂` e `w₃` podem vir do Runge–Kutta de quarta ordem, da solução exata `y(t)` ou de valores digitados. Os exercícios 1a, 1b e 1c das notas já abrem com **Solução exata** selecionada.
+Em Adams–Bashforth, os valores iniciais `w₁`, `w₂` e `w₃` podem vir do Runge–Kutta de quarta ordem, da solução exata `y(t)` ou de valores digitados. Os exercícios 1a, 1b e 1c das notas já abrem com **Solução exata** selecionada. Ao mudar a equação, informe a nova solução ou escolha a inicialização por Runge-Kutta. Se apenas o fim do intervalo mudar, a solução é mantida. A calculadora confere a condição inicial e avalia a expressão nos pontos da comparação. Cabe a quem fornece a fórmula verificar se ela satisfaz a equação diferencial.
 
 </details>
 

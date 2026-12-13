@@ -9,10 +9,7 @@ from pathlib import Path
 from stat import S_ISREG
 from uuid import uuid4
 
-from calculadora import (INICIOS_ADAMS, METODOS, _expressoes_do_sistema, _inicio_adams,
-                         _separar_valores, normalizar)
-from expressoes.funcoes import analisar
-from expressoes.latex import normalizar_formulario
+from calculadora import INICIOS_ADAMS, METODOS, _inicio_adams, validar_entrada
 
 
 ACERVO = Path(__file__).resolve().parent / "dados" / "catalogo.json"
@@ -274,25 +271,13 @@ def _validar_configuracao(metodo, configuracao):
         if not isinstance(texto, str) or len(texto) > 2000:
             raise ValueError(f"O campo {campo} deve conter texto de até 2000 caracteres.")
 
-    formato = configuracao.get("formato_funcao", "padrao")
-    if formato not in ("padrao", "latex"):
-        raise ValueError("Selecione um formato válido para a função.")
     _validar_preenchimento(metodo, configuracao)
-    entrada = configuracao | {"metodo": metodo}
-    expressao = normalizar(normalizar_formulario(entrada)["funcao"])
-    if formato == "latex":
+    _validar_inicio(metodo, configuracao)
+    if metodo in METODOS_RAIZ and configuracao.get("exata") not in (None, ""):
+        raise ValueError("A solução exata y(t) se aplica a equações diferenciais.")
+    expressao = validar_entrada(configuracao | {"metodo": metodo})
+    if configuracao.get("formato_funcao") == "latex":
         configuracao["funcao_normalizada"] = expressao
-
-    if metodo == "sistemas":
-        expressoes, componentes = _expressoes_do_sistema(expressao)
-        variaveis = ("t", *componentes)
-    else:
-        expressoes = [expressao]
-        variaveis = ("x",) if metodo in METODOS_RAIZ else ("t", "y")
-    for texto in expressoes:
-        analisar(texto, variaveis)
-
-    _validar_valores(metodo, configuracao, len(expressoes))
     return configuracao
 
 
@@ -320,36 +305,3 @@ def _validar_inicio(metodo, configuracao):
         exata = configuracao.get("exata")
         if not isinstance(exata, str) or not exata.strip():
             raise ValueError("Informe a solução exata y(t) para obter os valores iniciais.")
-    return inicio
-
-
-def _validar_valores(metodo, configuracao, dimensao):
-    inicio = _validar_inicio(metodo, configuracao)
-    for campo in sorted(CAMPOS_NUMERICOS & configuracao.keys()):
-        texto = str(configuracao[campo])
-        if not texto.strip():
-            continue
-        if campo == "iniciais":
-            if metodo == "adams" and inicio != "informar":
-                continue
-            partes = _separar_valores(texto, 3)
-            if len(partes) != 3:
-                raise ValueError("Informe os três valores iniciais.")
-        elif campo == "alfa" and dimensao > 1:
-            partes = _separar_valores(texto, dimensao)
-            if len(partes) != dimensao:
-                raise ValueError("Informe uma condição inicial por equação.")
-        else:
-            partes = [texto]
-        for parte in partes:
-            analisar(normalizar(parte, decimal_com_virgula=True), ())
-
-    exata = configuracao.get("exata")
-    if exata is not None and exata != "":
-        solucoes = [exata] if isinstance(exata, str) else exata
-        if not isinstance(solucoes, list) or len(solucoes) != dimensao:
-            raise ValueError("Informe uma solução exata por equação.")
-        for solucao in solucoes:
-            if not isinstance(solucao, str):
-                raise ValueError("Informe a solução exata como expressão em t.")
-            analisar(normalizar(solucao), ("t",))

@@ -20,7 +20,8 @@ _RAIZES = {"bissecao", "newton"}
 
 
 class _Conversor:
-    def __init__(self, texto):
+    def __init__(self, texto, variavel):
+        self.variavel = variavel
         texto = re.sub(r"(?<=[0-9])\{,\}(?=[0-9])", ",", texto)
         texto = re.sub(r"\\left\s*\|", r"\\lvert", texto)
         texto = re.sub(r"\\right\s*\|", r"\\rvert", texto)
@@ -108,8 +109,17 @@ class _Conversor:
             return self._argumento(token, digito_unico=comando == "sqrt")
         argumento = self._fator()
         if _NUMERO.fullmatch(proximo) and re.fullmatch(r"[A-Za-z]", self.proximo() or ""):
+            proximo = self.proximo()
             argumento += "*" + self._fator()
-        return argumento
+        seguinte = self.proximo()
+        if not self._inicia_atomo(seguinte):
+            return argumento
+        if proximo in ("x", "t", "y") and seguinte.removeprefix("\\") in _FUNCOES:
+            return argumento
+        raise ValueError(
+            f"Use parênteses para indicar onde termina o argumento de {token}. "
+            rf"Por exemplo, {token}(\pi {self.variavel}) ou {token}(\pi)\cdot {self.variavel}."
+        )
 
     def _fator(self):
         base = self._atomo()
@@ -165,7 +175,7 @@ def _converter_linha(texto, raiz):
             trecho = texto[texto.index("="):][:40]
             raise ValueError(f"Confira `{trecho}`: use f(x)=expressão ou expressão=0.")
     try:
-        return _Conversor(texto).converter()
+        return _Conversor(texto, "x" if raiz else "t").converter()
     except RecursionError as erro:
         raise ValueError("Simplifique os grupos e as operações da expressão LaTeX.") from erro
 
