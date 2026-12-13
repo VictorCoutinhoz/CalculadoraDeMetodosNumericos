@@ -49,6 +49,9 @@
     </div>
 
     <div id="calculadora" role="tabpanel" aria-labelledby="aba-calculadora">
+    <label class="compact-method">Método
+      <select id="metodo-compacto"></select>
+    </label>
     <header class="method-header">
       <h1 id="method-title">Método da Bisseção</h1>
       <div id="method-rule" class="method-rule" role="math"></div>
@@ -79,6 +82,7 @@
               <div id="funcao-previa" class="function-notation" role="group" aria-label="Prévia matemática da função" hidden></div>
               <p id="funcao-previa-erro" class="field-error" aria-live="polite" hidden></p>
               <p id="function-help" class="field-help" hidden></p>
+              <p id="aviso-referencia" class="field-help" role="status" hidden></p>
             </div>
             <div id="intervalo-fields" class="field-grid"><div class="field"><label for="a">Início do intervalo · a</label><input id="a" name="a" type="text" inputmode="decimal" required placeholder="0" autocomplete="off"></div><div class="field"><label for="b">Fim do intervalo · b</label><input id="b" name="b" type="text" inputmode="decimal" required placeholder="1" autocomplete="off"></div></div>
             <div id="newton-fields" hidden>
@@ -98,7 +102,7 @@
                 <label for="iteracoes">Iteração desejada · n</label>
                 <input id="iteracoes" name="iteracoes" type="text" inputmode="numeric" value="3" required autocomplete="off">
               </div>
-              <div id="tolerancia-fields" class="field-grid" hidden><div class="field"><label for="tolerancia">Tolerância · TOL</label><input id="tolerancia" name="tolerancia" value="10^-2" type="text" autocomplete="off"></div><div class="field"><label for="limite">Máximo de iterações</label><input id="limite" name="limite" value="1000" type="text" inputmode="numeric" autocomplete="off"></div></div>
+              <div id="tolerancia-fields" class="field-grid" hidden><div class="field"><label for="tolerancia">Tolerância · TOL</label><input id="tolerancia" name="tolerancia" value="10^-6" type="text" autocomplete="off"></div><div class="field"><label for="limite">Máximo de iterações</label><input id="limite" name="limite" value="1000" type="text" inputmode="numeric" autocomplete="off"></div></div>
             </div>
             <div id="edo-fields" hidden>
               <div class="field-grid">
@@ -128,8 +132,8 @@
             </div>
             <details id="exata-fields" class="exercise-context" hidden>
               <summary>Solução exata <span id="exata-requisito" class="field-help">(opcional)</span></summary>
-              <label for="exata" class="field-help">Expressão em t, uma por linha nos sistemas</label>
-              <textarea id="exata" name="exata" rows="1" placeholder="t^2 + 2*t + 1 - 0.5*exp(t)"></textarea>
+              <label for="exata" class="field-help" id="exata-label">Expressão em t</label>
+              <textarea id="exata" name="exata" aria-describedby="aviso-referencia" rows="1" placeholder="t^2 + 2*t + 1 - 0.5*exp(t)"></textarea>
             </details>
             <div id="adams-preview" class="formula-preview adams-preview" aria-live="polite" hidden></div>
           </div>
@@ -138,8 +142,10 @@
               <button id="calcular" class="primary" type="submit">Calcular aproximação</button>
               <button id="salvar-exercicio" class="secondary" type="button">Salvar exercício</button>
             </div>
-            <p id="status-salvamento" class="field-help" role="status"></p>
-            <p class="form-footnote">Aceita expressões como <code>10^-2</code>, <code>pi/2</code> e <code>sqrt(x)</code>.</p>
+            <div class="save-status">
+              <span id="status-salvamento" role="status"></span>
+              <button id="ver-salvo" class="text-button" type="button" hidden>Ver em Meus exercícios</button>
+            </div>
           </div>
         </form>
       </section>
@@ -166,17 +172,20 @@
             <section id="calculo-sequencia" class="calculation-sequence" aria-labelledby="calculo-titulo" hidden>
               <div class="calculation-sequence-heading">
                 <h3 id="calculo-titulo">Resolução no quadro</h3>
-                <span id="calculo-etapa"></span>
+                <div class="board-navigation">
+                  <label id="quadro-etapa-campo" class="board-step" for="quadro-etapa">
+                    <span id="quadro-etapa-rotulo">Iteração</span>
+                    <select id="quadro-etapa"></select>
+                    <span id="quadro-etapa-total"></span>
+                  </label>
+                  <label id="quadro-variavel-campo" class="board-step" for="quadro-variavel" hidden>Variável <select id="quadro-variavel"></select></label>
+                  <span id="calculo-etapa" hidden></span>
+                </div>
               </div>
               <progress id="calculo-progresso" value="0" max="1" aria-label="Progresso da escrita"></progress>
-              <div id="quadro-demonstracao" class="quadro-demonstracao"></div>
-              <div id="quadro-passo-campo" class="board-step" hidden>
-                <label id="quadro-passo-rotulo" for="quadro-passo">Passo</label>
-                <input id="quadro-passo" type="range" min="0" step="1">
-              </div>
-              <label id="quadro-variavel-campo" class="board-variable" for="quadro-variavel" hidden>Variável <select id="quadro-variavel"></select></label>
+              <div id="quadro-demonstracao" class="quadro-demonstracao" aria-live="polite" aria-relevant="additions"></div>
               <div class="calculation-sequence-actions">
-                <button id="calculo-proxima-linha" class="secondary" type="button">Próxima linha</button>
+                <button id="calculo-proxima-linha" class="primary" type="button">Próxima linha</button>
                 <button id="calculo-reproducao" class="secondary" type="button">Reproduzir</button>
                 <button id="calculo-final" class="text-button" type="button">Ver resultado final</button>
               </div>
@@ -185,19 +194,14 @@
             <dl id="result-details" class="result-details"></dl>
             <p id="result-parada" class="stop-reason" hidden></p>
             <section id="bissecao-visual" class="bisection-visual" aria-labelledby="bissecao-titulo" hidden>
-              <div class="bisection-heading">
-                <h3 id="bissecao-titulo">Bisseção passo a passo</h3>
-                <label for="bissecao-iteracao">Iteração <select id="bissecao-iteracao"></select></label>
+              <h3 id="bissecao-titulo">Intervalo da iteração</h3>
+              <div id="bissecao-reta" class="bisection-track" aria-hidden="true">
+                <span></span><span></span><span></span>
               </div>
-              <div id="bissecao-diagrama" hidden>
-                <div id="bissecao-reta" class="bisection-track" aria-hidden="true">
-                  <span></span><span></span><span></span>
-                </div>
-                <div class="bisection-values">
-                  <span id="bissecao-a"></span><strong id="bissecao-p"></strong><span id="bissecao-b"></span>
-                </div>
-                <p id="bissecao-resumo"></p>
+              <div class="bisection-values">
+                <span id="bissecao-a"></span><strong id="bissecao-p"></strong><span id="bissecao-b"></span>
               </div>
+              <p id="bissecao-resumo"></p>
             </section>
           </div>
           <div id="painel-tabela" role="tabpanel" aria-labelledby="aba-tabela" hidden>
@@ -234,14 +238,16 @@
           <div id="lista-exercicios"></div>
         </section>
         <article class="panel library-detail" id="ficha-exercicio" aria-labelledby="ficha-titulo" hidden>
-          <p id="ficha-fonte" class="exercise-page"></p>
           <h2 id="ficha-titulo" tabindex="-1"></h2>
-          <p class="library-method" id="ficha-metodo"></p>
+          <p id="ficha-fonte" class="exercise-page"></p>
           <p class="field-help" id="ficha-referencia" hidden></p>
-          <h3>Enunciado</h3>
+          <dl id="ficha-dados" class="editor-data"></dl>
+          <h3 id="ficha-enunciado-titulo">Enunciado</h3>
           <div class="exercise-enunciado" id="ficha-enunciado"></div>
-          <h3>Como usar na calculadora</h3>
-          <p id="ficha-como-usar"></p>
+          <details class="exercise-context" id="ficha-instrucoes">
+            <summary>Como usar na calculadora</summary>
+            <p id="ficha-como-usar"></p>
+          </details>
           <div id="ficha-observacao-campo" class="exercise-context" hidden>
             <h3>Observação</h3>
             <p id="ficha-observacao"></p>
@@ -250,8 +256,8 @@
           <div class="library-actions">
             <button type="button" id="ficha-usar" class="primary">Usar na calculadora</button>
             <button type="button" id="ficha-resolver" class="secondary">Ver resolução</button>
-            <button type="button" id="ficha-editar" class="text-button" hidden>Editar ficha</button>
-            <button type="button" id="ficha-duplicar" class="text-button">Duplicar</button>
+            <button type="button" id="ficha-editar" class="text-button" hidden>Editar exercício</button>
+            <button type="button" id="ficha-duplicar" class="text-button">Salvar cópia</button>
             <button type="button" id="ficha-excluir" class="text-button danger" hidden>Excluir</button>
           </div>
         </article>
@@ -259,45 +265,60 @@
     </section>
   </main>
 
+  <dialog id="descartar" aria-labelledby="descartar-titulo" aria-describedby="descartar-texto">
+    <form method="dialog">
+      <h2 id="descartar-titulo">Descartar alterações?</h2>
+      <p id="descartar-texto">As mudanças que você fez neste exercício ainda não foram salvas.</p>
+      <div class="library-actions">
+        <button class="secondary" value="cancelar" autofocus>Continuar editando</button>
+        <button class="secondary danger" value="descartar">Descartar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="editor-exercicio" aria-labelledby="editor-titulo">
     <form id="editor-form">
-      <h2 id="editor-titulo">Salvar exercício</h2>
-      <div class="field">
-        <label for="editor-nome">Título</label>
-        <input id="editor-nome" type="text" required maxlength="160" autofocus>
-      </div>
-      <div class="field-grid editor-metadata">
+      <h2 id="editor-titulo">Novo exercício</h2>
+      <div class="editor-fields">
         <div class="field">
-          <label for="editor-categoria">Categoria</label>
-          <select id="editor-categoria">
-            <option value="exercicio">Exercício</option>
-            <option value="exemplo">Exemplo</option>
-          </select>
+          <label for="editor-nome">Título</label>
+          <input id="editor-nome" type="text" required maxlength="160" autocomplete="off" autofocus>
         </div>
-        <div class="field">
-          <label for="editor-referencia">Referência <span>opcional</span></label>
-          <input id="editor-referencia" type="text" maxlength="160">
-        </div>
-      </div>
-      <div class="field">
-        <label for="editor-enunciado">Enunciado</label>
-        <textarea id="editor-enunciado" rows="4" maxlength="8000" aria-describedby="editor-ajuda"></textarea>
-        <p class="field-help" id="editor-ajuda">Use <code>$…$</code> para fórmulas no texto ou <code>\[…\]</code> para um bloco.</p>
-        <div class="exercise-enunciado editor-preview" id="editor-previa" hidden></div>
-      </div>
-      <div class="field">
-        <label for="editor-nota">Anotações</label>
-        <textarea id="editor-nota" rows="2" maxlength="4000"></textarea>
-      </div>
-      <details id="editor-dados" class="exercise-context">
-        <summary>Dados do exercício</summary>
         <dl id="editor-dados-lista" class="editor-data"></dl>
-      </details>
-      <p id="editor-erro" class="field-error" role="alert"></p>
-      <div class="library-actions">
-        <button type="submit" id="editor-confirmar" class="primary">Salvar exercício</button>
-        <button type="button" id="editor-editar-dados" class="text-button" hidden>Editar dados</button>
-        <button type="button" id="editor-cancelar" class="secondary">Cancelar</button>
+        <details id="editor-detalhes" class="exercise-context">
+          <summary>Mais detalhes <span class="field-help">Enunciado, categoria e anotações</span></summary>
+          <div class="field-grid">
+            <div class="field">
+              <label for="editor-categoria">Categoria</label>
+              <select id="editor-categoria">
+                <option value="exercicio">Exercício</option>
+                <option value="exemplo">Exemplo</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="editor-referencia">Referência</label>
+              <input id="editor-referencia" type="text" maxlength="160">
+            </div>
+          </div>
+          <div class="field">
+            <label for="editor-enunciado">Enunciado</label>
+            <textarea id="editor-enunciado" rows="3" maxlength="8000" aria-describedby="editor-ajuda"></textarea>
+            <p class="field-help" id="editor-ajuda">Use <code>$…$</code> para fórmulas no texto ou <code>\[…\]</code> para um bloco.</p>
+            <div class="exercise-enunciado editor-preview" id="editor-previa" hidden></div>
+          </div>
+          <div class="field">
+            <label for="editor-nota">Anotações</label>
+            <textarea id="editor-nota" rows="2" maxlength="4000"></textarea>
+          </div>
+        </details>
+      </div>
+      <div class="editor-footer">
+        <p id="editor-erro" class="field-error" role="alert"></p>
+        <div class="library-actions">
+          <button type="button" id="editor-editar-dados" class="text-button">Editar cálculo</button>
+          <button type="button" id="editor-cancelar" class="secondary">Cancelar</button>
+          <button type="submit" id="editor-confirmar" class="primary">Salvar exercício</button>
+        </div>
       </div>
     </form>
   </dialog>

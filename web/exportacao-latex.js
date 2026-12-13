@@ -74,9 +74,10 @@ const renderizarQuadroLatex = {
     const funcao = {sin: "\\sin", sen: "\\operatorname{sen}", cos: "\\cos", tan: "\\tan", log: "\\ln", ln: "\\ln"};
     return (funcao[nome] ?? this.simbolo(nome)) + "(" + argumentos.map((arg) => grupoQuadroLatex(arg)).join(", ") + ")";
   },
-  indice(simbolo, indice) {
+  indice(simbolo, indices) {
     const base = grupoQuadroLatex(simbolo);
-    return (base.includes("_") ? "{" + base + "}" : base) + "_{" + grupoQuadroLatex(indice, true) + "}";
+    const subscrito = indices.map(indice => grupoQuadroLatex(indice, true)).join(",");
+    return (base.includes("_") ? "{" + base + "}" : base) + "_{" + subscrito + "}";
   },
   unario(operador, termo) {
     return (operador === "−" ? "-" : operador) + grupoQuadroLatex(termo);
@@ -105,7 +106,7 @@ function contasEmLatex(linhas) {
   let equacoes = [];
   let esquerdaAnterior = "";
   const nota = " (valor inicial informado)";
-  const operadores = {"=": " = ", "≈": "\\approx ", "·": "\\qquad "};
+  const operadores = {"=": " = ", "≈": "\\approx ", ",": ",\\quad "};
 
   function fecharEquacoes() {
     if (!equacoes.length) return;
@@ -122,7 +123,7 @@ function contasEmLatex(linhas) {
     }
     const temNota = linha.endsWith(nota);
     const conta = temNota ? linha.slice(0, -nota.length) : linha;
-    const [inicio, operador, ...restante] = conta.split(/(\s·\s|[=≈])/);
+    const [inicio, operador, ...restante] = conta.split(separadoresDaConta);
     const esquerda = inicio.trim();
     const repetir = operador === "≈" && esquerda === esquerdaAnterior;
     const direita = restante.map(parte => operadores[parte.trim()] ?? expressaoEmLatex(parte.trim())).join("");

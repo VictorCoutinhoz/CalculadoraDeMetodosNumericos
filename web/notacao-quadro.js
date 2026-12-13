@@ -1,7 +1,8 @@
 "use strict";
 
 const namespaceQuadro = "http://www.w3.org/1998/Math/MathML";
-const precedenciaQuadro = {"+": 1, "-": 1, "−": 1, "*": 2, "×": 2, "/": 2, "^": 4};
+const precedenciaQuadro = {"+": 1, "-": 1, "−": 1, "*": 2, "×": 2, "·": 2, "/": 2, "^": 4};
+const separadoresDaConta = /([=≈]|,(?=\s*\w+(?:\[[^\]]+\])?\s*=))/;
 
 function noDoQuadro(tag, ...conteudo) {
   const no = document.createElementNS(namespaceQuadro, tag);
@@ -55,6 +56,15 @@ function simboloDoQuadro(nome) {
   return noDoQuadro("mtext", nome);
 }
 
+function listaDoQuadro(itens) {
+  const lista = noDoQuadro("mrow");
+  itens.forEach((item, indice) => {
+    if (indice) lista.append(noDoQuadro("mo", ","));
+    lista.append(item);
+  });
+  return lista;
+}
+
 function chamadaDoQuadro(nome, argumentos) {
   if (argumentos.length === 1) {
     const [argumento] = argumentos;
@@ -62,12 +72,7 @@ function chamadaDoQuadro(nome, argumentos) {
     if (nome === "exp") return noDoQuadro("msup", noDoQuadro("mi", "e"), semParentesesDoQuadro(argumento));
     if (nome === "abs") return delimitadoNoQuadro(semParentesesDoQuadro(argumento), "|", "|");
   }
-  const lista = noDoQuadro("mrow");
-  argumentos.forEach((argumento, indice) => {
-    if (indice) lista.append(noDoQuadro("mo", ","));
-    lista.append(argumento);
-  });
-  return noDoQuadro("mrow", simboloDoQuadro(nome), noDoQuadro("mo", "\u2061"), delimitadoNoQuadro(lista));
+  return noDoQuadro("mrow", simboloDoQuadro(nome), noDoQuadro("mo", "\u2061"), delimitadoNoQuadro(listaDoQuadro(argumentos)));
 }
 
 const mathmlDoQuadro = {
@@ -75,7 +80,7 @@ const mathmlDoQuadro = {
   numero: numeroDoQuadro,
   simbolo: simboloDoQuadro,
   chamada: chamadaDoQuadro,
-  indice: (simbolo, indice) => noDoQuadro("msub", simbolo, indice),
+  indice: (simbolo, indices) => noDoQuadro("msub", simbolo, listaDoQuadro(indices)),
   unario: (operador, termo) => noDoQuadro("mrow", noDoQuadro("mo", operador), termo),
   binario(operador, esquerda, direita) {
     if (operador === "/") {
@@ -119,9 +124,10 @@ function expressaoDoQuadro(texto, renderizar = mathmlDoQuadro) {
     }
     const simbolo = renderizar.simbolo(token);
     if (!consumir("[")) return simbolo;
-    const indice = ler();
+    const indices = [ler()];
+    while (consumir(",")) indices.push(ler());
     exigir("]");
-    return renderizar.indice(simbolo, indice);
+    return renderizar.indice(simbolo, indices);
   }
 
   function ler(minimo = 1) {
@@ -158,12 +164,12 @@ function formatarNotacaoDoQuadro(texto) {
   const observacao = " (valor inicial informado)";
   const temObservacao = texto.endsWith(observacao);
   const conta = temObservacao ? texto.slice(0, -observacao.length) : texto;
-  for (const trecho of conta.split(/(\s·\s|[=≈])/)) {
+  for (const trecho of conta.split(separadoresDaConta)) {
     const parte = trecho.trim();
     if (!parte) continue;
-    if (fragmento.childNodes.length) fragmento.append(" ");
+    if (fragmento.childNodes.length && parte !== ",") fragmento.append(" ");
     try {
-      const no = /^[=≈·]$/.test(parte) ? noDoQuadro("mo", parte) : expressaoDoQuadro(parte);
+      const no = /^[=≈,]$/.test(parte) ? noDoQuadro("mo", parte) : expressaoDoQuadro(parte);
       fragmento.append(noDoQuadro("math", no));
     } catch (erro) {
       if (!(erro instanceof SyntaxError) && !(erro instanceof RangeError)) throw erro;

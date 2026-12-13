@@ -54,7 +54,7 @@ def runge_kutta_sistemas(funcoes, a, b, alfa, n, historico=None, *, quadro=None)
         k1 = incrementos(t, w)
         k2 = incrementos(t + h/2, [w[j] + k1[j]/2 for j in range(m)])
         k3 = incrementos(t + h/2, [w[j] + k2[j]/2 for j in range(m)])
-        k4 = incrementos(t + h, [w[j] + k3[j] for j in range(m)])
+        k4 = incrementos(proximo_t, [w[j] + k3[j] for j in range(m)])
 
         # Só agora atualizo cada y. Se eu mudasse y1 antes de terminar as quatro contas,
         # a equação de y2 poderia usar o y1 do passo seguinte antes da hora.

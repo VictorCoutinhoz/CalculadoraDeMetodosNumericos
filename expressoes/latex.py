@@ -25,14 +25,18 @@ class _Conversor:
         texto = re.sub(r"\\left\s*\|", r"\\lvert", texto)
         texto = re.sub(r"\\right\s*\|", r"\\rvert", texto)
         texto = re.sub(r"\\(?:left|right)\s*(?=[()[\]]|\\(?:[{}]|[lr]vert\b))", "", texto)
-        self.tokens = [_SIMBOLOS.get(token, token) for token in _TOKENS.findall(texto) if token not in _ESPACOS]
+        self.texto = texto
+        self.trechos = [m for m in _TOKENS.finditer(texto) if m[0] not in _ESPACOS]
+        self.tokens = [_SIMBOLOS.get(m[0], m[0]) for m in self.trechos]
         self.posicao = 0
+        self.fim = 0
 
     def proximo(self):
         return self.tokens[self.posicao] if self.posicao < len(self.tokens) else None
 
     def consumir(self):
         token = self.proximo()
+        self.fim = self.trechos[self.posicao].end()
         self.posicao += 1
         return token
 
@@ -58,6 +62,7 @@ class _Conversor:
             raise self._esperado(f"Informe um argumento para `{origem}`")
         if digito_unico and token.isdigit() and len(token) > 1:
             self.tokens[self.posicao] = token[1:]
+            self.fim = self.trechos[self.posicao].end() - len(token) + 1
             return token[0]
         return self._atomo()
 
@@ -106,10 +111,27 @@ class _Conversor:
         proximo = self.proximo()
         if comando == "sqrt" or proximo in _DELIMITADORES or not self._inicia_atomo(proximo):
             return self._argumento(token, digito_unico=comando == "sqrt")
+        inicio = self.trechos[self.posicao].start()
         argumento = self._fator()
         if _NUMERO.fullmatch(proximo) and re.fullmatch(r"[A-Za-z]", self.proximo() or ""):
+            proximo = self.proximo()
             argumento += "*" + self._fator()
-        return argumento
+        seguinte = self.proximo()
+        if not self._inicia_atomo(seguinte):
+            return argumento
+        if proximo in ("x", "t", "y") and seguinte.removeprefix("\\") in _FUNCOES:
+            return argumento
+
+        mensagem = f"Use parênteses para indicar onde termina o argumento de {token}."
+        primeiro = self.texto[inicio:self.fim]
+        separacao = max(self.fim, self.trechos[self.posicao].start())
+        while self._inicia_atomo(self.proximo()):
+            self._fator()
+            if self.fim - inicio > 80:
+                raise ValueError(mensagem)
+        restante = self.texto[separacao:self.fim]
+        produto = self.texto[inicio:self.fim]
+        raise ValueError(rf"{mensagem} Por exemplo, {token}({produto}) ou {token}({primeiro})\cdot {restante}.")
 
     def _fator(self):
         base = self._atomo()

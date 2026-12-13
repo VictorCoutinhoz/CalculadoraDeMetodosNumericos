@@ -33,7 +33,7 @@ def euler_modificado(funcao, a, b, alfa, n, historico=None, *, quadro=None):
             raise ValueError("A função deve retornar valores finitos.")
         # Faço primeiro a conta de Euler, w + h*k1. Com ela, consigo calcular
         # uma segunda inclinação, k2, no fim do passo.
-        k2 = funcao(t + h, w + h*k1)
+        k2 = funcao(proximo_t, w + h*k1)
         if not isfinite(k2):
             raise ValueError("A função deve retornar valores finitos.")
         # Tiro a média de k1 e k2 para levar em conta o começo e o fim.

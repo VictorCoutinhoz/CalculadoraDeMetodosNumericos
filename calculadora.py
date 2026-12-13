@@ -31,7 +31,7 @@ METODOS = {
 MAX_PASSOS = 5000
 MAX_PASSOS_COMPONENTES = 25_000
 MAX_CUSTO_CALCULO = 500_000
-AVALIACOES_POR_PASSO = {"euler": 1, "ponto_medio": 2, "euler_modificado": 2, "rk4": 4}
+AVALIACOES_POR_PASSO = {"euler": 1, "ponto_medio": 2, "euler_modificado": 2, "rk4": 4, "sistemas": 4}
 INICIOS_ADAMS = ("rk4", "exata", "informar")
 
 
@@ -200,65 +200,70 @@ def notacao_adams(dados):
     }
 
 
-def _preparar_inicio_adams(dados, inicio, a, h, alfa, custo):
+def _preparar_inicio_adams(dados, inicio, a, h, exatas, custo):
     if inicio == "rk4":
-        return None, None, _orcamento_restante(custo)
+        return None, _orcamento_restante(custo)
     if inicio == "informar":
         texto = dados.get("iniciais")
         if texto is None or not str(texto).strip():
             raise ValueError("Informe os valores w₁; w₂; w₃ ou escolha outra forma de obtê-los.")
         valores = [_compilar_valor(parte) for parte in _partes_do_vetor(texto, 3)]
         orcamento = _orcamento_restante(custo + sum(avaliar.custo for avaliar in valores))
-        return [avaliar() for avaliar in valores], None, orcamento
+        return [avaliar() for avaliar in valores], orcamento
 
-    texto = dados.get("exata")
-    if not isinstance(texto, str) or not texto.strip():
+    if not exatas:
         raise ValueError("Informe a solução exata y(t) para obter w₁, w₂ e w₃ a partir dela.")
-    try:
-        exata = ler_funcao(normalizar(texto), ("t",))
-    except ValueError as erro:
-        raise ValueError(f"Confira a solução exata y(t): {erro}") from None
+    exata = exatas[0]
     orcamento = _orcamento_restante(custo + 4 * exata.custo)
-    ya = _avaliar_exata(exata, a)
-    if ya is None or not math.isclose(ya, alfa, rel_tol=1e-6, abs_tol=1e-9):
-        obtido = "não pode ser calculada" if ya is None else f"vale {ya:.10g}"
-        raise ValueError(f"A solução exata não confere com a condição inicial: y({a:g}) {obtido}, "
-                         f"mas y(a) = {alfa:g}. Confira y(t) e a condição inicial.")
     valores = [y for _, y in _amostras_exatas_adams(exata, a, h)]
     if None in valores:
         raise ValueError("A solução exata não pode ser calculada em a + h, a + 2h ou a + 3h.")
-    return valores, [exata], orcamento
+    return valores, orcamento
 
 
-def _funcoes_referencia(entrada, dimensao):
+def _funcoes_referencia(entrada, a, condicoes):
+    if entrada is None or isinstance(entrada, str) and not entrada.strip():
+        return None
     expressoes = [entrada] if isinstance(entrada, str) else entrada
-    if not isinstance(expressoes, list) or len(expressoes) != dimensao:
-        return None
-    if not all(isinstance(texto, str) for texto in expressoes):
-        return None
-
-    try:
-        return [ler_funcao(normalizar(texto), ("t",)) for texto in expressoes]
-    except (ValueError, ArithmeticError, RecursionError):
-        return None
+    if not isinstance(expressoes, list) or len(expressoes) != len(condicoes):
+        raise ValueError("Informe uma solução exata por equação.")
+    funcoes = []
+    for i, (texto, alfa) in enumerate(zip(expressoes, condicoes), start=1):
+        nome = "y" if len(condicoes) == 1 else f"y{i}"
+        if not isinstance(texto, str):
+            raise ValueError(f"Informe a solução exata {nome}(t) como expressão em t.")
+        try:
+            exata = ler_funcao(normalizar(texto), ("t",))
+        except ValueError as erro:
+            raise ValueError(f"Confira a solução exata {nome}(t). {erro}") from None
+        ya = _avaliar_exata(exata, a)
+        if ya is None or not math.isclose(ya, alfa, rel_tol=1e-6, abs_tol=1e-9):
+            obtido = "não pode ser calculada" if ya is None else f"vale {ya:.10g}"
+            raise ValueError(f"A solução exata não confere com a condição inicial. "
+                             f"{nome}({a:g}) {obtido}, mas o valor informado é {alfa:g}.")
+        funcoes.append(exata)
+    return funcoes
 
 
 def _avaliar_referencia(funcoes, tempos, quantidade, orcamento):
-    if not funcoes or quantidade * sum(funcao.custo for funcao in funcoes) > orcamento:
-        return None
-    try:
-        return [[funcao(t) for funcao in funcoes] for t in tempos]
-    except (ValueError, ArithmeticError, RecursionError):
-        return None
+    if quantidade * sum(funcao.custo for funcao in funcoes) > orcamento:
+        raise ValueError("A comparação com a solução exata excede o limite de cálculo. "
+                         "Reduza a quantidade de passos ou simplifique as expressões.")
+    valores = []
+    for t in tempos:
+        try:
+            valores.append([funcao(t) for funcao in funcoes])
+        except (ValueError, ArithmeticError, RecursionError):
+            raise ValueError(f"Não foi possível calcular a solução exata em t = {t:.10g}. "
+                             "Confira a expressão e o intervalo.") from None
+    return valores
 
 
 def _curva_exata(funcoes, a, b, orcamento):
-    if not funcoes:
-        return None
     # A referência usa uma malha própria para mostrar a curva mesmo com poucos passos.
     malha = [a + (b-a) * (i/160) for i in range(160)] + [b]
     valores = _avaliar_referencia(funcoes, malha, len(malha), orcamento)
-    return [[t, *componentes] for t, componentes in zip(malha, valores)] if valores is not None else None
+    return [[t, *componentes] for t, componentes in zip(malha, valores)]
 
 
 def _expressoes_canonicas(expressoes, variaveis):
@@ -311,11 +316,22 @@ def _registrar_quadro(resposta, etapas, expressoes, variaveis):
 
 
 def calcular(dados):
+    return _processar(dados, validar_apenas=False)
+
+
+def validar_entrada(dados):
+    """Valida os dados sem iterar, para permitir contraexemplos em aula."""
+    return _processar(dados, validar_apenas=True)
+
+
+def _processar(dados, *, validar_apenas):
     if not isinstance(dados, dict):
         raise ValueError("Envie os campos do formulário.")
     chave = dados.get("metodo")
-    if chave not in METODOS:
+    if not isinstance(chave, str) or chave not in METODOS:
         raise ValueError("Selecione um método válido.")
+    if dados.get("formato_funcao", "padrao") not in ("padrao", "latex"):
+        raise ValueError("Selecione um formato válido para a função.")
     nome, metodo = METODOS[chave]
     dados = normalizar_formulario(dados)
     expressao = normalizar(dados.get("funcao", ""))
@@ -336,6 +352,10 @@ def calcular(dados):
                          "O número de iterações")
         if chave == "bissecao":
             a, b = valor(dados.get("a", "")), valor(dados.get("b", ""))
+            if a >= b:
+                raise ValueError("O início do intervalo deve ser menor que o fim (a < b).")
+            if validar_apenas:
+                return expressao
             _orcamento_restante((limite + 3) * funcao.custo)
             resultado = metodo(funcao, a, b, tolerancia, limite, historico,
                                iteracoes_fixas=fixas, quadro=etapas)
@@ -345,6 +365,8 @@ def calcular(dados):
             _registrar_quadro(resposta, etapas, [expressao], ("x",))
         else:
             p0 = valor(dados.get("p0", ""))
+            if validar_apenas:
+                return expressao
             derivada, texto = calcular_derivada(expressao)
             _orcamento_restante((2 * limite + 1) * funcao.custo + limite * derivada.custo)
             resultado = metodo(funcao, derivada, p0, tolerancia, limite, historico,
@@ -364,51 +386,52 @@ def calcular(dados):
     a, b = valor(dados.get("a", "")), valor(dados.get("b", ""))
     n = _passos_edo(a, b, valor(dados.get("h", "")))
     h = (b-a)/n
-    exatas = None
     if chave == "sistemas":
         expressoes, variaveis = _expressoes_do_sistema(expressao)
-        m = len(expressoes)
-        if n * m > MAX_PASSOS_COMPONENTES:
-            limite = f"{MAX_PASSOS_COMPONENTES:,}".replace(",", ".")
-            raise ValueError(f"O produto do número de passos pelo número de equações deve ser "
-                             f"de até {limite}.")
-        funcoes = [ler_funcao(texto, ("t", *variaveis)) for texto in expressoes]
-        orcamento = _orcamento_restante(4 * n * sum(funcao.custo for funcao in funcoes))
-        alfa = [valor(dados.get("alfa", ""))] if m == 1 else lista_valores(dados.get("alfa", ""), m)
-        resultado = metodo(funcoes, a, b, alfa, n, historico, quadro=etapas)
-        _registrar_quadro(resposta, etapas, expressoes, ("t", *variaveis))
-        resposta["colunas"] = ["i", "t", *variaveis]
-        rotulos = [f"{v}({b:g})" for v in variaveis]
     else:
-        funcao = ler_funcao(expressao, ("t", "y"))
-        alfa = valor(dados.get("alfa", ""))
+        expressoes, variaveis = [expressao], ("y",)
+    m = len(expressoes)
+    if n * m > MAX_PASSOS_COMPONENTES:
+        limite = f"{MAX_PASSOS_COMPONENTES:,}".replace(",", ".")
+        raise ValueError(f"O produto do número de passos pelo número de equações deve ser de até {limite}.")
+    funcoes = [ler_funcao(texto, ("t", *variaveis)) for texto in expressoes]
+    alfa = [valor(dados.get("alfa", ""))] if m == 1 else lista_valores(dados.get("alfa", ""), m)
+    exatas = _funcoes_referencia(dados.get("exata"), a, alfa)
+    if chave == "adams":
+        if n < 4:
+            raise ValueError("Adams-Bashforth precisa de pelo menos quatro passos.")
+        inicio = _inicio_adams(dados)
+        avaliacoes = n + (3 * AVALIACOES_POR_PASSO["rk4"] if inicio == "rk4" else 0)
+        iniciais, orcamento = _preparar_inicio_adams(dados, inicio, a, h, exatas,
+                                                      avaliacoes * funcoes[0].custo)
+    else:
+        orcamento = _orcamento_restante(AVALIACOES_POR_PASSO[chave] * n * sum(f.custo for f in funcoes))
+
+    if validar_apenas:
+        if exatas:
+            tempos = (a + i*h if i < n else b for i in range(n + 1))
+            _avaliar_referencia(exatas, tempos, n + 1, orcamento)
+        return expressao
+
+    if chave == "sistemas":
+        resultado = metodo(funcoes, a, b, alfa, n, historico, quadro=etapas)
+        resposta["colunas"] = ["i", "t", *variaveis]
+    else:
         if chave == "adams":
-            if n < 4:
-                raise ValueError("Adams-Bashforth precisa de pelo menos quatro passos.")
-            inicio = _inicio_adams(dados)
-            avaliacoes = n + (3 * AVALIACOES_POR_PASSO["rk4"] if inicio == "rk4" else 0)
-            iniciais, exatas, orcamento = _preparar_inicio_adams(dados, inicio, a, h, alfa,
-                                                               avaliacoes * funcao.custo)
-            resultado = metodo(funcao, a, b, alfa, n, historico, iniciais, quadro=etapas)
+            y = metodo(funcoes[0], a, b, alfa[0], n, historico, iniciais, quadro=etapas)
             resposta["inicio"] = detalhes["inicio"] = inicio
         else:
-            orcamento = _orcamento_restante(AVALIACOES_POR_PASSO[chave] * n * funcao.custo)
-            resultado = metodo(funcao, a, b, alfa, n, historico, quadro=etapas)
-        _registrar_quadro(resposta, etapas, [expressao], ("t", "y"))
-        resultado = [resultado]
+            y = metodo(funcoes[0], a, b, alfa[0], n, historico, quadro=etapas)
+        resultado = [y]
         resposta["colunas"] = ["i", "t", "y ≈ w"]
-        rotulos = [f"y({b:g})"]
+    _registrar_quadro(resposta, etapas, expressoes, ("t", *variaveis))
+    rotulos = [f"{v}({b:g})" for v in variaveis]
     detalhes.update(passos=n, h=h, intervalo=[a, b])
     resposta.update(resultado=resultado, rotulos=rotulos, estado="concluido", expressao=expressao)
-    if exatas is None:
-        exatas = _funcoes_referencia(dados.get("exata"), len(resultado))
-    if dados.get("comparar") is True:
-        referencia = _avaliar_referencia(exatas, (linha[1] for linha in historico),
-                                         len(historico), orcamento)
-        if referencia is not None:
-            resposta["valores_exatos"] = referencia
-    else:
-        curva = _curva_exata(exatas, a, b, orcamento)
-        if curva is not None:
-            resposta["curva_exata"] = curva
+    if exatas:
+        if dados.get("comparar") is True:
+            tempos = (linha[1] for linha in historico)
+            resposta["valores_exatos"] = _avaliar_referencia(exatas, tempos, len(historico), orcamento)
+        else:
+            resposta["curva_exata"] = _curva_exata(exatas, a, b, orcamento)
     return resposta

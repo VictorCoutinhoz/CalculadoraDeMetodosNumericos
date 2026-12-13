@@ -57,6 +57,7 @@ metodos-numericos-*.tex
 # Configuracoes pessoais dos editores
 .vscode/
 .idea/
+.claude/
 
 # Arquivos do sistema operacional
 .DS_Store
