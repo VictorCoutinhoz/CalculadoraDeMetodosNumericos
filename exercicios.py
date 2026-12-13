@@ -46,8 +46,19 @@ def _ler_registro(dados):
     registro = json.loads(dados)
     if registro["origem"]["tipo"] == "pessoal":
         # Fichas dos bancos v1 e v2 podem ainda não ter os campos de revisão.
-        return REVISAO_INICIAL | registro
+        registro = REVISAO_INICIAL | registro
+        if not registro.get("enunciado_latex", "").strip():
+            registro["enunciado_pendente"] = False
     return registro
+
+
+def _enunciado_pendente(anterior, registro):
+    enunciado = registro.get("enunciado_latex", "").strip()
+    if not enunciado or enunciado != anterior.get("enunciado_latex", "").strip():
+        return False
+    return (anterior["enunciado_pendente"]
+            or registro["metodo"] != anterior["metodo"]
+            or registro["configuracao"] != anterior["configuracao"])
 
 
 @contextmanager
@@ -103,12 +114,22 @@ class Catalogo:
             return {"fonte": json.loads(fonte), "exercicios": [_ler_registro(dados) for dados, in registros]}
 
     def adicionar(self, dados):
+        origem = None
+        if isinstance(dados, dict) and "copia_de" in dados:
+            dados = dados.copy()
+            revisao, origem = _separar_revisao(dados.pop("copia_de"))
+            if origem.keys() != {"id"} or not isinstance(origem["id"], str) or not origem["id"]:
+                raise ValueError("Informe o identificador da ficha a copiar.")
         _validar_campos(dados)
         registro = _validar_registro({
             "enunciado_latex": "", "como_usar": "", "observacao": None,
             **dados, "id": "pessoal-" + uuid4().hex, "origem": {"tipo": "pessoal"}, **REVISAO_INICIAL,
         })
         with _conectar(self.caminho) as conexao, conexao:
+            if origem is not None:
+                conexao.execute("BEGIN IMMEDIATE")
+                original = _exercicio_pessoal(conexao, origem["id"], revisao)
+                registro["enunciado_pendente"] = _enunciado_pendente(original, registro)
             conexao.execute("INSERT INTO exercicios (id, dados) VALUES (?, ?)",
                             (registro["id"], _serializar(registro)))
         return registro
@@ -122,12 +143,7 @@ class Catalogo:
             registro = _validar_registro(anterior | dados,
                                          conferir_configuracao=bool(dados.keys() & {"metodo", "configuracao"}))
             registro["revisao"] = anterior["revisao"] + 1
-            enunciado = registro.get("enunciado_latex", "").strip()
-            if enunciado and enunciado != anterior.get("enunciado_latex", "").strip():
-                registro["enunciado_pendente"] = False
-            elif (registro["metodo"] != anterior["metodo"]
-                  or registro["configuracao"] != anterior["configuracao"]):
-                registro["enunciado_pendente"] = True
+            registro["enunciado_pendente"] = _enunciado_pendente(anterior, registro)
             conexao.execute("UPDATE exercicios SET dados = ? WHERE id = ?",
                             (_serializar(registro), identificador))
         return registro

@@ -104,6 +104,55 @@ class TestExportacao(unittest.TestCase):
         self.assertIn(r"\subsection*{Iteração 4}", corrigido)
         self.assertFalse(any(url.endswith("/api/calcular") for url in pedidos))
 
+    def test_copia_pendente_preserva_texto_e_pode_ficar_sem_enunciado(self):
+        pagina = self.pagina
+        pagina.locator("#ficha-usar").click()
+        pagina.locator("#iteracoes").fill("4")
+        pagina.locator("#salvar-exercicio").click()
+        original = pagina.locator("#editor-enunciado").input_value()
+        self.assertTrue(original)
+        self.salvar(pagina)
+        pagina.locator("#ver-salvo").click()
+        pagina.locator("#ficha-duplicar").click()
+        expect(pagina.locator("#editor-enunciado")).to_have_value(original)
+        expect(pagina.locator("#editor-aviso-variacao")).to_be_visible()
+        self.salvar(pagina)
+        pagina.locator("#ficha-resolver").click()
+        pagina.locator("#calculo-final").click()
+        self.assertIn("Variação do exercício", self.baixar(pagina))
+
+        pagina.locator("#aba-exercicios").click()
+        pagina.locator("#ficha-editar").click()
+        pagina.locator("#editor-enunciado").fill("")
+        self.salvar(pagina)
+        pagina.locator("#aba-calculadora").click()
+        self.assertNotIn("Variação do exercício", self.baixar(pagina))
+        pagina.locator("#iteracoes").fill("5")
+        pagina.locator("#calcular").click()
+        pagina.locator("#calculo-final").click()
+        self.assertNotIn("Variação do exercício", self.baixar(pagina))
+        pagina.locator("#salvar-exercicio").click()
+        expect(pagina.locator("#editor-aviso-variacao")).to_be_hidden()
+        self.salvar(pagina)
+        self.assertNotIn("Variação do exercício", self.baixar(pagina))
+
+    def test_sobrescritos_nos_titulos_das_copias(self):
+        pagina = self.pagina
+        for item, potencias in [("newton-05", ["x", "-x"]), ("euler-01", ["3t"]), ("euler-05", ["t-y"])]:
+            with self.subTest(item=item):
+                pagina.locator("#aba-exercicios").click()
+                pagina.locator("#filtro-origem").select_option("prontos")
+                pagina.locator(f'[data-id="acervo-{item}"]').click()
+                pagina.locator("#ficha-duplicar").click()
+                self.salvar(pagina)
+                pagina.locator("#ficha-resolver").click()
+                pagina.locator("#calculo-final").click()
+                texto = self.baixar(pagina)
+                titulo = texto.split(r"\section*{Enunciado}")[1].split(r"\smallskip")[0]
+                self.assertNotIn("U+", titulo)
+                for potencia in potencias:
+                    self.assertIn("^{" + potencia + "}", titulo)
+
     def test_conflito_preserva_rascunho_e_exportacao_anterior(self):
         pagina = self.pagina
         pagina.locator("#ficha-resolver").click()

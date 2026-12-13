@@ -311,12 +311,13 @@ function openEditor(record, configuracao, {duplicate = false, fromCalculator = f
   const categoria = exerciseCategory(record);
   const changed = fromCalculator && exerciseVaries();
   const variation = !atualizar && changed;
-  const checkStatement = changed || Boolean(record?.enunciado_pendente);
+  const checkStatement = needsStatementReview(record, changed);
   const suffix = duplicate ? " (cópia)" : variation ? " · variação" : "";
   const originPage = record?.origem.pagina_impressa;
   editorDraft = {
     id: atualizar ? record.id : null,
     revisao: atualizar ? record.revisao : null,
+    copiaDe: duplicate && isPersonal(record) ? {id: record.id, revisao: record.revisao} : null,
     metodo: record?.metodo || $("metodo").value,
     configuracao,
     como_usar: variation ? "" : record?.como_usar || "",
@@ -327,7 +328,7 @@ function openEditor(record, configuracao, {duplicate = false, fromCalculator = f
   $("editor-categoria").value = categoria;
   $("editor-referencia").value = record?.referencia ||
     (originPage ? `Notas de aula, ${catalogSource?.autor || "Ranon de Souza Gomes"}, p. ${originPage}` : "");
-  $("editor-enunciado").value = !atualizar && checkStatement ? "" : record?.enunciado_latex || "";
+  $("editor-enunciado").value = variation ? "" : record?.enunciado_latex || "";
   $("editor-aviso-variacao").hidden = !checkStatement;
   $("editor-recarregar").hidden = true;
   $("editor-confirmar").hidden = false;
@@ -407,7 +408,7 @@ async function cancelEditor() {
 }
 
 async function reloadRecord(editor) {
-  const id = editor ? editorDraft.id : recordToDelete.id;
+  const id = editor ? editorDraft.id ?? editorDraft.copiaDe?.id : recordToDelete.id;
   const fromCalculator = editor && editorDraft.fromCalculator;
   if (editor && !await confirmDiscard()) return;
   const prefix = editor ? "editor" : "excluir";
@@ -424,7 +425,7 @@ async function reloadRecord(editor) {
     $(editor ? "editor-exercicio" : "excluir-exercicio").close();
     selectSavedExercise(latest);
     if (fromCalculator) chooseMethod(latest.metodo, latest);
-    if (editor) openEditor(latest, latest.configuracao, {fromCalculator});
+    if (editor) openEditor(latest, latest.configuracao, {fromCalculator, duplicate: editorDraft.duplicate});
     else $("ficha-titulo").focus();
   } catch (error) {
     $(prefix + "-erro").textContent = "Não foi possível recarregar a ficha. Tente novamente.";
@@ -447,6 +448,7 @@ $("editor-form").addEventListener("submit", async event => {
     return;
   }
   if (id) payload.revisao = revisao;
+  if (editorDraft.copiaDe) payload.copia_de = editorDraft.copiaDe;
   $("editor-confirmar").disabled = true;
   $("editor-editar-dados").disabled = true;
   $("editor-cancelar").disabled = true;

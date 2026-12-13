@@ -109,6 +109,35 @@ class TestRevisoes(unittest.TestCase):
         self.enviar("PATCH", 200, chave, revisao=4, enunciado_latex="Use Newton com $p_0=2$.")
         self.assertIs(self.listar()[chave].get("enunciado_pendente", False), False)
 
+    def test_sem_enunciado_nao_ha_pendencia_mesmo_em_fichas_antigas(self):
+        ficha = self.enviar("POST", 201, **(FICHA | {"enunciado_latex": ""}))
+        novos = ficha["configuracao"] | {"p0": "2"}
+        atual = self.enviar("PATCH", 200, ficha["id"], revisao=1, configuracao=novos)
+        self.assertFalse(atual["enunciado_pendente"])
+
+        antiga = atual | {"enunciado_pendente": True}
+        with closing(sqlite3.connect(self.banco)) as conexao, conexao:
+            conexao.execute("UPDATE exercicios SET dados = ? WHERE id = ?", (json.dumps(antiga), ficha["id"]))
+        self.assertFalse(self.listar()[ficha["id"]]["enunciado_pendente"])
+
+    def test_copia_conserva_pendencia_ate_reescrever_ou_apagar_o_texto(self):
+        chave = self.enviar("POST", 201, **FICHA)["id"]
+        novos = FICHA["configuracao"] | {"p0": "2"}
+        original = self.enviar("PATCH", 200, chave, revisao=1, configuracao=novos)
+        dados = FICHA | {"configuracao": novos, "copia_de": {"id": chave, "revisao": 2}}
+        copia = self.enviar("POST", 201, **dados)
+        self.assertTrue(copia["enunciado_pendente"])
+        self.assertEqual(copia["revisao"], 1)
+        self.assertNotIn("copia_de", copia)
+        self.assertNotEqual(copia["id"], chave)
+        vazia = self.enviar("PATCH", 200, copia["id"], revisao=1, enunciado_latex="  ")
+        self.assertFalse(vazia["enunciado_pendente"])
+        editada = self.enviar("POST", 201, **(dados | {"enunciado_latex": "Comece em 2."}))
+        self.assertFalse(editada["enunciado_pendente"])
+        self.assertEqual(self.listar()[chave], original)
+        self.enviar("POST", 409, **(dados | {"copia_de": {"id": chave, "revisao": 1}}))
+        self.enviar("POST", 400, **(dados | {"copia_de": {"id": chave}}))
+
     def test_reenviar_parametros_ou_atualizar_o_texto_junto_nao_gera_pendencia(self):
         chave = self.enviar("POST", 201, **FICHA)["id"]
         mesma = self.enviar("PATCH", 200, chave, revisao=1, configuracao=FICHA["configuracao"])

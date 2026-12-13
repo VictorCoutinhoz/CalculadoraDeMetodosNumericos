@@ -260,9 +260,13 @@ function exerciseVaries(inputs = formInputs()) {
     .some(key => inputs[key] !== originalExerciseInputs[key]));
 }
 
+function needsStatementReview(record, changed) {
+  return Boolean(record?.enunciado_latex?.trim() && (changed || record.enunciado_pendente));
+}
+
 function updateExerciseVariation() {
   const notice = $("exercicio-variacao");
-  const message = exerciseVaries() || currentExercise?.enunciado_pendente ? "Variação do exercício" : "";
+  const message = needsStatementReview(currentExercise, exerciseVaries()) ? "Variação do exercício" : "";
   if (notice.textContent !== message) notice.textContent = message;
 }
 
@@ -933,7 +937,7 @@ async function executarCalculo() {
     : currentExercise;
   pendingExport = {
     dados: data, exercicio: exercise,
-    variacao: exerciseVaries() || Boolean(exercise?.enunciado_pendente),
+    variacao: needsStatementReview(exercise, exerciseVaries()),
   };
   calculating = true;
   updateCalculateButton();
