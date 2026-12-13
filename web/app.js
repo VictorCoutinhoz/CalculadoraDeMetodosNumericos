@@ -60,11 +60,11 @@ const methodRules = {
   adams: ["wᵢ₊₁ = wᵢ + h", "55fᵢ − 59fᵢ₋₁ + 37fᵢ₋₂ − 9fᵢ₋₃", "24"],
 };
 
-const equationFields = ["funcao", "formato_funcao"];
-const adamsPreviewFields = [...equationFields, "a", "b", "alfa", "h", "inicio", "iniciais", "exata"];
+const initialProblemFields = ["funcao", "formato_funcao", "a", "alfa"];
+const adamsPreviewFields = [...initialProblemFields, "b", "h", "inicio", "iniciais", "exata"];
 const referenceFields = {
-  exata: equationFields,
-  iniciais: [...equationFields, "a", "alfa", "h"],
+  exata: initialProblemFields,
+  iniciais: [...initialProblemFields, "h"],
 };
 const references = new Map();
 const adamsStartLabels = {
@@ -138,13 +138,14 @@ function visibility() {
   for (const id of ["p0", "alfa", "h", "iniciais", "tolerancia", "limite"])
     $(id).required = !$(id).disabled;
 
+  const latex = $("formato_funcao").value === "latex";
   $("funcao-label").textContent = system
-    ? "Funções do sistema · uma por linha"
+    ? (latex ? "Funções em t, y_1, y_2… · uma por linha" : "Funções em t, y1, y2… · uma por linha")
     : root
       ? "Função f(x)"
       : "Função f(t, y)";
   $("funcao").rows = system ? 3 : 2;
-  const latex = $("formato_funcao").value === "latex";
+  $("exata").rows = system ? 2 : 1;
   $("funcao").placeholder = latex
     ? system ? "y_2\n-y_1" : root ? "\\sqrt{x}-\\cos(x)" : "y-t^{2}+1"
     : system
@@ -154,15 +155,16 @@ function visibility() {
       : "y - t^2 + 1";
 
   const functionHelp = $("function-help");
-  functionHelp.hidden = root && !latex;
-  if (latex) {
-    functionHelp.textContent = system
-      ? "Escreva uma expressão por linha, com t, y_1, y_2…"
-      : "Agrupe o argumento com parênteses, como em \\cos(\\pi x).";
-  } else if (!root) {
-    functionHelp.textContent = system
-      ? "Linha 1: y1′; linha 2: y2′; e assim por diante. Use t, y1, y2…"
-      : "Cole só a expressão. Use t para o tempo e y para a solução.";
+  functionHelp.hidden = system;
+  if (system) {
+    functionHelp.textContent = "";
+  } else if (latex) {
+    const variable = root ? "x" : "t";
+    functionHelp.textContent = `Agrupe o argumento com parênteses, como em \\cos(\\pi ${variable}).`;
+  } else {
+    functionHelp.textContent = root
+      ? "Aceita expressões como sqrt(x), pi/2 e 10^-2."
+      : "Use t para o tempo e y para a solução.";
   }
   $("alfa-label").textContent = system
     ? "Valores iniciais"
@@ -312,16 +314,19 @@ function updateReferences(changed) {
     if (!references.has(key) && $(key).value) rememberReference(key);
     const ref = references.get(key);
     if (!ref) continue;
-    const stale = ref.fields.some(([name, value]) => $(name).value.trim() !== value);
+    const mismatch = ref.fields.find(([name, value]) => $(name).value.trim() !== value);
     const field = $(key);
-    if (stale) {
+    if (mismatch) {
       field.value = "";
-      if (!field.disabled) {
-        messages.push(key === "iniciais"
-          ? "Informe novos valores para w₁, w₂ e w₃ ou use Runge-Kutta."
-          : field.required
-            ? "A equação mudou. Informe a nova solução exata ou inicie por Runge-Kutta."
-            : "A equação mudou. Para comparar, informe a nova solução exata.");
+      if (field.disabled) continue;
+      if (key === "iniciais") {
+        messages.push("Informe novos valores para w₁, w₂ e w₃ ou use Runge-Kutta.");
+      } else {
+        const reason = ["a", "alfa"].includes(mismatch[0]) ? "A condição inicial mudou." : "A equação mudou.";
+        const next = field.required
+          ? "Informe a nova solução exata ou inicie por Runge-Kutta."
+          : "Para comparar, informe a nova solução exata.";
+        messages.push(reason + " " + next);
       }
     } else if (!field.value) {
       field.value = ref.value;

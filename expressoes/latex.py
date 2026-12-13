@@ -20,20 +20,23 @@ _RAIZES = {"bissecao", "newton"}
 
 
 class _Conversor:
-    def __init__(self, texto, variavel):
-        self.variavel = variavel
+    def __init__(self, texto):
         texto = re.sub(r"(?<=[0-9])\{,\}(?=[0-9])", ",", texto)
         texto = re.sub(r"\\left\s*\|", r"\\lvert", texto)
         texto = re.sub(r"\\right\s*\|", r"\\rvert", texto)
         texto = re.sub(r"\\(?:left|right)\s*(?=[()[\]]|\\(?:[{}]|[lr]vert\b))", "", texto)
-        self.tokens = [_SIMBOLOS.get(token, token) for token in _TOKENS.findall(texto) if token not in _ESPACOS]
+        self.texto = texto
+        self.trechos = [m for m in _TOKENS.finditer(texto) if m[0] not in _ESPACOS]
+        self.tokens = [_SIMBOLOS.get(m[0], m[0]) for m in self.trechos]
         self.posicao = 0
+        self.fim = 0
 
     def proximo(self):
         return self.tokens[self.posicao] if self.posicao < len(self.tokens) else None
 
     def consumir(self):
         token = self.proximo()
+        self.fim = self.trechos[self.posicao].end()
         self.posicao += 1
         return token
 
@@ -59,6 +62,7 @@ class _Conversor:
             raise self._esperado(f"Informe um argumento para `{origem}`")
         if digito_unico and token.isdigit() and len(token) > 1:
             self.tokens[self.posicao] = token[1:]
+            self.fim = self.trechos[self.posicao].end() - len(token) + 1
             return token[0]
         return self._atomo()
 
@@ -107,6 +111,7 @@ class _Conversor:
         proximo = self.proximo()
         if comando == "sqrt" or proximo in _DELIMITADORES or not self._inicia_atomo(proximo):
             return self._argumento(token, digito_unico=comando == "sqrt")
+        inicio = self.trechos[self.posicao].start()
         argumento = self._fator()
         if _NUMERO.fullmatch(proximo) and re.fullmatch(r"[A-Za-z]", self.proximo() or ""):
             proximo = self.proximo()
@@ -116,10 +121,17 @@ class _Conversor:
             return argumento
         if proximo in ("x", "t", "y") and seguinte.removeprefix("\\") in _FUNCOES:
             return argumento
-        raise ValueError(
-            f"Use parênteses para indicar onde termina o argumento de {token}. "
-            rf"Por exemplo, {token}(\pi {self.variavel}) ou {token}(\pi)\cdot {self.variavel}."
-        )
+
+        mensagem = f"Use parênteses para indicar onde termina o argumento de {token}."
+        primeiro = self.texto[inicio:self.fim]
+        separacao = max(self.fim, self.trechos[self.posicao].start())
+        while self._inicia_atomo(self.proximo()):
+            self._fator()
+            if self.fim - inicio > 80:
+                raise ValueError(mensagem)
+        restante = self.texto[separacao:self.fim]
+        produto = self.texto[inicio:self.fim]
+        raise ValueError(rf"{mensagem} Por exemplo, {token}({produto}) ou {token}({primeiro})\cdot {restante}.")
 
     def _fator(self):
         base = self._atomo()
@@ -175,7 +187,7 @@ def _converter_linha(texto, raiz):
             trecho = texto[texto.index("="):][:40]
             raise ValueError(f"Confira `{trecho}`: use f(x)=expressão ou expressão=0.")
     try:
-        return _Conversor(texto, "x" if raiz else "t").converter()
+        return _Conversor(texto).converter()
     except RecursionError as erro:
         raise ValueError("Simplifique os grupos e as operações da expressão LaTeX.") from erro
 

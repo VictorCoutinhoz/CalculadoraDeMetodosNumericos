@@ -320,7 +320,7 @@ def calcular(dados):
 
 
 def validar_entrada(dados):
-    """Confere os parâmetros do exercício e devolve a expressão normalizada."""
+    """Valida os dados sem iterar, para permitir contraexemplos em aula."""
     return _processar(dados, validar_apenas=True)
 
 
@@ -352,10 +352,11 @@ def _processar(dados, *, validar_apenas):
                          "O número de iterações")
         if chave == "bissecao":
             a, b = valor(dados.get("a", "")), valor(dados.get("b", ""))
-            _orcamento_restante((limite + 3) * funcao.custo)
+            if a >= b:
+                raise ValueError("O início do intervalo deve ser menor que o fim (a < b).")
             if validar_apenas:
-                metodo(funcao, a, b, tolerancia, 1, iteracoes_fixas=True)
                 return expressao
+            _orcamento_restante((limite + 3) * funcao.custo)
             resultado = metodo(funcao, a, b, tolerancia, limite, historico,
                                iteracoes_fixas=fixas, quadro=etapas)
             resposta["colunas"] = ["i", "a", "b", "pᵢ", "f(pᵢ)", "(b − a)/2"]
@@ -364,11 +365,10 @@ def _processar(dados, *, validar_apenas):
             _registrar_quadro(resposta, etapas, [expressao], ("x",))
         else:
             p0 = valor(dados.get("p0", ""))
+            if validar_apenas:
+                return expressao
             derivada, texto = calcular_derivada(expressao)
             _orcamento_restante((2 * limite + 1) * funcao.custo + limite * derivada.custo)
-            if validar_apenas:
-                metodo(funcao, derivada, p0, tolerancia, 1, iteracoes_fixas=True)
-                return expressao
             resultado = metodo(funcao, derivada, p0, tolerancia, limite, historico,
                                iteracoes_fixas=fixas, quadro=etapas)
             _registrar_quadro(resposta, etapas, [expressao, texto], ("x",))
@@ -408,8 +408,6 @@ def _processar(dados, *, validar_apenas):
         orcamento = _orcamento_restante(AVALIACOES_POR_PASSO[chave] * n * sum(f.custo for f in funcoes))
 
     if validar_apenas:
-        for funcao in funcoes:
-            funcao(a, *alfa)
         if exatas:
             tempos = (a + i*h if i < n else b for i in range(n + 1))
             _avaliar_referencia(exatas, tempos, n + 1, orcamento)

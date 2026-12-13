@@ -486,10 +486,6 @@ input::placeholder, textarea::placeholder {
   display: none;
 }
 
-.form-footnote code {
-  font-size: inherit;
-}
-
 #result-title {
   scroll-margin-top: 20px;
 }
@@ -1117,13 +1113,33 @@ tbody tr:last-child td {
 
 @media (min-height: 520px) and (max-height: 850px) {
   main {
-    padding-block: 18px;
+    padding-block: 10px;
+  }
+
+  main:has(#calculadora:not([hidden])) {
+    height: auto;
+  }
+
+  main .app-top {
+    margin-bottom: 6px;
+  }
+
+  .workspace {
+    grid-template-rows: auto;
+  }
+
+  .form-fields, #painel-quadro {
+    overflow: visible;
+  }
+
+  .table-scroll {
+    max-height: 55dvh;
   }
 
   .method-header {
     gap: 8px 20px;
-    margin-bottom: 12px;
-    padding: 0 0 10px;
+    margin-bottom: 8px;
+    padding: 0 0 6px;
   }
 
   #method-title {
@@ -1136,12 +1152,16 @@ tbody tr:last-child td {
   }
 
   .input-panel, .output-panel {
-    padding: 16px;
+    padding: 14px;
+  }
+
+  #input-title {
+    margin-bottom: 6px;
   }
 
   .form-fields .field,
   .form-fields .criterion {
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
 
   .form-fields .field label,
@@ -1159,7 +1179,23 @@ tbody tr:last-child td {
   }
 
   .form-fields textarea {
-    min-height: 52px;
+    display: block;
+    field-sizing: content;
+    max-height: 10lh;
+  }
+
+  #newton-fields .field:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+  }
+
+  #derivative-preview {
+    flex: 1 1 max-content;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 12px;
   }
 
   .form-fields .secondary,
@@ -1177,8 +1213,47 @@ tbody tr:last-child td {
     padding-block: 3px;
   }
 
+  .output-label {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+
   .result-tabs {
-    margin-top: 10px;
+    margin-top: 5px;
+  }
+
+  .calculation-sequence, .bisection-visual {
+    margin-top: 8px;
+    padding: 9px 12px;
+  }
+
+  #calculo-progresso {
+    margin: 6px 0;
+  }
+
+  .quadro-demonstracao {
+    padding: 9px 12px;
+    margin-bottom: 8px;
+  }
+
+  .quadro-linha + .quadro-linha {
+    margin-top: 2px;
+  }
+
+  .quadro-linha + .quadro-conclusao {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+
+  .bisection-track {
+    height: 14px;
+    margin-top: 5px;
+  }
+
+  #bissecao-resumo {
+    margin-top: 4px;
   }
 }
 
@@ -1201,9 +1276,9 @@ tbody tr:last-child td {
   --surface: #b5cfeb;
   --ink: #e8eff9;
   --muted: #acbed6;
-  --display: #091527;
+  --display: #0b302c;
   --inverse: #eef5ff;
-  --gold: #9ad9ff;
+  --gold: #a7e7cd;
   --rule: #9dc8ff;
   --accent: #83bdff;
   --action-ink: #071d38;

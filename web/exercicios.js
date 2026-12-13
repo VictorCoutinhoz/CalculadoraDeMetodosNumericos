@@ -109,6 +109,7 @@ function relatedExercise(record) {
 }
 
 function renderExerciseCard(record, focus = false) {
+  if (selectedRecord?.id !== record?.id) $("catalogo-status").textContent = "";
   selectedRecord = record;
   $("ficha-exercicio").hidden = !record;
   for (const item of $("lista-exercicios").children) {
@@ -420,6 +421,19 @@ $("editor-form").addEventListener("submit", async event => {
     $("editor-cancelar").disabled = false;
   }
 });
+
+$("editor-exercicio").addEventListener("keydown", event => {
+  if (event.key !== "Escape" || event.isComposing) return;
+  event.preventDefault();
+  if (!event.repeat) cancelEditor();
+});
+
+$("descartar").addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  if (!event.repeat) $("descartar").close("cancelar");
+});
+
 $("editor-exercicio").addEventListener("cancel", event => {
   event.preventDefault();
   cancelEditor();

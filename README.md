@@ -23,6 +23,7 @@ No quadro, use **Próxima linha** para mostrar uma conta por vez. Ao terminar a 
 ## Guardar e compartilhar seus cálculos
 
 - **Criar um exercício.** Em **Exercícios**, clique em **Novo exercício**. Selecione o método e preencha a função e os valores. Clique em **Salvar exercício**, dê um título e confira o resumo. Use **Mais detalhes** para incluir o enunciado, a categoria, a referência e as anotações.
+- **Guardar um contraexemplo.** Você pode salvar uma bisseção sem troca de sinal ou um exercício de Newton com derivada zero no ponto inicial. A calculadora confere os campos e a sintaxe ao salvar. Ao resolver, mostra por que o método não pode prosseguir.
 - **Editar ou duplicar.** Em **Meus exercícios**, abra **Editar exercício** para mudar o título ou as anotações. Para alterar a função ou os parâmetros, clique em **Editar cálculo** e depois em **Atualizar exercício**. Use **Salvar cópia** quando quiser preservar o original.
 - **Usar a tabela em uma planilha.** Na aba **Tabela**, clique em **Copiar tabela** e cole os valores na planilha.
 - **Levar a resolução para um documento LaTeX.** Em **Exportar LaTeX**, escolha o conteúdo e clique em **Baixar .tex** para salvar o arquivo ou em **Copiar código** para colar em um editor.
@@ -47,7 +48,7 @@ Na **Calculadora**, digite uma função como `sqrt(x) - cos(x)` ou escolha o for
 
 Para sistemas, escreva uma função por linha e separe as condições iniciais com ponto e vírgula. Nas equações diferenciais, escolha um passo que divida o intervalo em partes iguais. O limite comum é de 5.000 passos. Sistemas grandes e expressões mais complexas têm limites de custo adicionais. Se a calculadora pedir um cálculo menor, divida o intervalo ou reduza o número de passos.
 
-Em Adams–Bashforth, os valores iniciais `w₁`, `w₂` e `w₃` podem vir do Runge–Kutta de quarta ordem, da solução exata `y(t)` ou de valores digitados. Os exercícios 1a, 1b e 1c das notas já abrem com **Solução exata** selecionada. Ao mudar a equação, informe a nova solução ou escolha a inicialização por Runge-Kutta. Se apenas o fim do intervalo mudar, a solução é mantida. A calculadora confere a condição inicial e avalia a expressão nos pontos da comparação. Cabe a quem fornece a fórmula verificar se ela satisfaz a equação diferencial.
+Em Adams–Bashforth, os valores iniciais `w₁`, `w₂` e `w₃` podem vir do Runge–Kutta de quarta ordem, da solução exata `y(t)` ou de valores digitados. Os exercícios 1a, 1b e 1c das notas já abrem com **Solução exata** selecionada. Se mudar a equação, o início do intervalo ou o valor inicial, informe a nova solução ou escolha a inicialização por Runge-Kutta. Ao desfazer a mudança, a solução anterior volta se você ainda não digitou outra. Mudar apenas o fim do intervalo mantém a solução. A calculadora confere a condição inicial e avalia a expressão nos pontos da comparação. Cabe a quem fornece a fórmula verificar se ela satisfaz a equação diferencial.
 
 </details>
 

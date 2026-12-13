@@ -63,11 +63,12 @@ function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = fa
   const names = system ? ["t", ...quadro.expressoes.map((_, i) => "y" + (i + 1))] : ["t", "y"];
   const f = quadro.expressoes[component];
   const fName = system ? "f" + (component + 1) : "f";
-  const wName = i => system ? "y" + (component + 1) + "[" + i + "]" : "w" + i;
+  const wName = i => system ? `y[${component + 1},${i}]` : "w" + i;
+  const point = (i, t, w, h) => `t${i} = ${format(t)}, ${wName(i)} = ${format(w)}, h = ${format(h)}`;
   const target = wName(step);
   const answer = target + " ≈ " + format(values[component + 1]);
   const board = [fName + "(" + names.join(", ") + ") = " + f];
-  if (index === 0) return [...board, wName(0) + " = " + format(values[component + 1]) + " · t = " + format(values[0])];
+  if (index === 0) return [...board, point(0, values[0], values[component + 1], result.h)];
 
   const stages = quadro.etapas[index - 1];
   if (!stages) {
@@ -84,7 +85,7 @@ function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = fa
   const seed = metodo === "adams" && index < 4;
   const h = seed ? (linhas[3][1] - linhas[0][1]) / 3 : result.h;
   const stepSize = format(h);
-  board.push("t = " + format(time) + " · " + wName(step - 1) + " = " + w + " · h = " + stepSize);
+  board.push(point(step - 1, time, previous[component], h));
   if (seed) board.push("Inicialização com Runge-Kutta de 4ª ordem");
 
   function writeStage(label, args, value, incremental = false) {
