@@ -67,6 +67,23 @@ function isPersonal(record) {
   return record?.origem.tipo === "pessoal";
 }
 
+function sameCalculation(a, b) {
+  return a.metodo === b.metodo && JSON.stringify(a.configuracao) === JSON.stringify(b.configuracao);
+}
+
+function updateExportAfterSave(saved, fromCalculator) {
+  if (!resolvedExport) return;
+  const previous = resolvedExport.exercicio;
+  if (fromCalculator && lastResult) {
+    // O resultado visível pertence aos dados que acabaram de ser salvos.
+    resolvedExport.exercicio = saved;
+    resolvedExport.variacao = false;
+  } else if (previous?.id === saved.id && sameCalculation(previous, saved)) {
+    // Atualize a ficha sem associar o último resultado a outro cálculo.
+    resolvedExport.exercicio = saved;
+  }
+}
+
 function exerciseCategory(record) {
   return record?.categoria || (record?.origem.tipo === "exemplo_da_calculadora" ? "exemplo" : "exercicio");
 }
@@ -393,9 +410,8 @@ $("editor-form").addEventListener("submit", async event => {
     selectSavedExercise(saved);
     $("catalogo-status").textContent = "";
     const sameExercise = currentExercise?.id === saved.id;
-    const updatedElsewhere = sameExercise && !payload.configuracao &&
-      (currentExercise.metodo !== saved.metodo ||
-       JSON.stringify(currentExercise.configuracao) !== JSON.stringify(saved.configuracao));
+    const updatedElsewhere = sameExercise && !payload.configuracao && !sameCalculation(currentExercise, saved);
+    if (!updatedElsewhere) updateExportAfterSave(saved, fromCalculator);
     if (updatedElsewhere && !exerciseVaries() && !calculatorEditorDraft) {
       chooseMethod(saved.metodo, saved);
     } else if (fromCalculator) {
