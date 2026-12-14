@@ -1,27 +1,21 @@
-MÉTODOS NUMÉRICOS
+﻿CALCULADORA DE MÉTODOS NUMÉRICOS
 
-1. No Windows, clique com o botão direito no ZIP e escolha Extrair tudo.
-2. Entre na pasta Metodos Numericos e dê dois cliques em abrir_interface.bat.
-   Se o nome aparecer sem a extensão, procure por abrir_interface.
-3. Use a calculadora no navegador. Deixe a janela do terminal aberta
-   enquanto calcula e feche-a quando terminar.
+1. Extraia todo o ZIP antes de abrir.
+2. Dê dois cliques em "Abrir Calculadora.bat" na pasta Metodos Numericos.
+   Se a extensão estiver oculta, procure "Abrir Calculadora".
+3. No navegador, clique em "Resolver exemplo" para começar.
 
-O pacote é para Windows 10 ou 11 de 64 bits. Ele já vem com tudo
-que precisa para rodar e funciona sem internet depois de baixado.
+Na primeira abertura, a calculadora cria o atalho "Métodos Numéricos" (Σ)
+na Área de Trabalho. Use o atalho nas próximas vezes e mantenha a pasta
+extraída. Se mover a pasta ou apagar o atalho, abra o .bat de novo.
 
-Se o navegador não abrir, copie o endereço inteiro mostrado no terminal
-e cole no navegador. O trecho no fim do endereço libera a calculadora
-somente para essa sessão. Use o endereço novo ao reiniciar.
+Para sair, feche a última aba da calculadora. O servidor local se encerra
+automaticamente após alguns segundos.
 
-Para começar, abra Exercícios e escolha o primeiro item de Bisseção.
-Clique em Ver resolução. A terceira aproximação é 0,625. Abra Tabela
-para consultar os passos. Em Exportar LaTeX, você pode baixar o
-arquivo .tex ou copiar seu código.
+Se o navegador não abrir, entre em Aplicativo e execute abrir_interface.bat.
+Copie o endereço completo do terminal para o navegador. Nesse modo, deixe
+o terminal aberto enquanto usa a calculadora e feche-o ao terminar.
 
-Seus exercícios ficam em %LOCALAPPDATA%\MetodosNumericos.
-Para fazer uma cópia, feche a calculadora e copie exercicios.sqlite3
-dessa pasta. Extrair uma versão nova preserva os exercícios salvos.
-
-Se uma versão antiga guardou seus exercícios em meus_exercicios.json,
-copie esse arquivo para junto do abrir_interface.bat antes de abrir.
-A calculadora importa os exercícios e preserva o arquivo original.
+Para fazer uma cópia dos exercícios, feche a calculadora e copie a pasta
+%LOCALAPPDATA%\MetodosNumericos. Se você usava meus_exercicios.json,
+coloque esse arquivo dentro de Aplicativo antes da primeira abertura.

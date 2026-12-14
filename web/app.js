@@ -26,7 +26,7 @@ readApiSession();
 window.addEventListener("hashchange", readApiSession);
 
 async function fetchApi(path, options) {
-  if (!apiSession) throw new Error("Abra o endereço completo exibido no terminal para iniciar a sessão.");
+  if (!apiSession) throw new Error("Abra a calculadora pelo atalho ou use o endereço completo do terminal.");
   const headers = new Headers(options?.headers);
   headers.set("Authorization", `Bearer ${apiSession}`);
   const response = await fetch(path, {...options, headers, mode: "same-origin", redirect: "error"});
@@ -41,6 +41,43 @@ async function fetchApi(path, options) {
 
 const $ = id => document.getElementById(id);
 const form = $("formulario");
+
+// Cada exibição tem seu próprio identificador, inclusive após voltar pelo histórico.
+let stopTracking;
+function trackTab() {
+  if (!apiSession) return;
+  stopTracking?.();
+  const aba = crypto.randomUUID().replaceAll("-", "");
+  const controller = new AbortController();
+  const {signal} = controller;
+  let timer;
+  const notify = aberta => fetchApi("/api/aba", {
+    method: "POST", keepalive: !aberta, signal: aberta ? signal : undefined,
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({aba, aberta, acompanhar: aberta}),
+  });
+  const refresh = async () => {
+    let delay = 15000;
+    try {
+      const {automatico, renovar} = await notify(true);
+      if (!automatico) return;
+      if (renovar) delay = 0;
+    } catch {
+      delay = 1000;
+    }
+    if (!signal.aborted) timer = setTimeout(refresh, delay);
+  };
+  stopTracking = () => {
+    clearTimeout(timer);
+    controller.abort();
+    notify(false).catch(() => {});
+    stopTracking = null;
+  };
+  refresh();
+}
+window.addEventListener("pageshow", trackTab);
+document.addEventListener("sessao-api", trackTab);
+window.addEventListener("pagehide", () => stopTracking?.());
 
 const methodTitles = {
   bissecao: "Método da Bisseção",
@@ -185,6 +222,7 @@ function setCalculationStatus(state, label) {
 }
 
 function invalidate() {
+  expandResult(false);
   version += 1;
   stopSequence();
   lastResult = null;
@@ -215,6 +253,7 @@ function resetDerivative() {
 }
 
 function fill(data) {
+  form.querySelector(".form-fields").scrollTop = 0;
   for (const [key, defaultValue] of Object.entries(exerciseDefaults)) {
     const input = key === "inicio" && !Object.hasOwn(adamsStartLabels, data.inicio)
       ? String(data.iniciais ?? "").trim() ? "informar" : defaultValue
@@ -379,13 +418,14 @@ function chooseMethod(method, exercise = null) {
   });
   $("method-title").textContent = methodTitles[method];
   showMethodRule(method);
-  $("result-guide").textContent = {
-    bissecao: "Selecione uma iteração depois de calcular para ver qual metade do intervalo foi mantida.",
-    newton: "Calcule a derivada para liberar a aproximação e acompanhar os chutes na tabela.",
-  }[method] || "Percorra os passos na resolução ou abra a aba Tabela para consultar os valores.";
+  $("result-hint").textContent = {
+    bissecao: "Informe a função e o intervalo para acompanhar como a bisseção aproxima a raiz.",
+    newton: "Informe a função, calcule a derivada e escolha a aproximação inicial.",
+  }[method] || "Informe a equação, o intervalo, o valor inicial e o passo para ver a resolução e a tabela.";
   const defaults = exercise || creatingExercise ? {criterio: "tolerancia"} : {};
   fill({...defaults, ...exercise?.configuracao});
   showExerciseContext(exercise);
+  document.dispatchEvent(new Event("metodo-alterado"));
   refreshAdamsPreview();
 }
 
@@ -579,6 +619,12 @@ function writeBoardLines(limit) {
   }
   $("calculo-progresso").max = boardLines.length;
   $("calculo-progresso").value = writtenLines;
+  if (writtenLines > 1 && !$("painel-quadro").hidden) {
+    const panel = $("painel-quadro");
+    const actions = panel.querySelector(".calculation-sequence-actions");
+    const overflow = board.lastElementChild.getBoundingClientRect().bottom - actions.getBoundingClientRect().top;
+    if (overflow > 0) panel.scrollTop += overflow + 8;
+  }
   if (writtenLines === boardLines.length) stopSequence();
   updateSequenceButtons();
 }
@@ -598,6 +644,7 @@ function showSequenceStep(index, complete = false) {
   const component = lastResult.metodo === "sistemas" ? Number($("quadro-variavel").value) : 0;
   boardLines = linhasDoQuadro(lastResult, index, component, number);
   $("quadro-demonstracao").replaceChildren();
+  $("painel-quadro").scrollTop = 0;
   writtenLines = 0;
   showFinalResult(false);
   writeBoardLines(complete ? boardLines.length : 1);
@@ -639,6 +686,23 @@ function setupSequence() {
   const first = root ? 0 : metodo === "adams" ? 4 : 1;
   showSequenceStep(Math.min(first, end));
 }
+
+function expandResult(expanded) {
+  document.body.classList.toggle("expanded", expanded);
+  const button = $("ampliar");
+  button.setAttribute("aria-pressed", String(expanded));
+  button.querySelector("span").textContent = expanded ? "Voltar ao formulário" : "Ampliar";
+  button.title = expanded ? "Voltar ao formulário (Esc)" : "Ampliar o quadro e a tabela";
+}
+
+$("ampliar").addEventListener("click", () => expandResult(!document.body.classList.contains("expanded")));
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+  if (document.body.classList.contains("expanded")) {
+    expandResult(false);
+    $("ampliar").focus();
+  }
+});
 
 function selectResultView(view, focus = false) {
   resultView = view;
@@ -948,7 +1012,7 @@ async function executarCalculo() {
     const result = await postCalculation("/api/calcular", {...data, quadro: true});
     if (requestVersion !== version) return;
     render(result);
-    if (window.matchMedia("(max-width: 720px), (max-height: 620px) and (max-width: 980px)").matches) {
+    if (window.matchMedia("(max-width: 720px)").matches) {
       $("result-title").scrollIntoView({block: "start"});
     }
     resolvedExport = {
@@ -960,7 +1024,7 @@ async function executarCalculo() {
     if (requestVersion !== version) return;
     $("error-box").hidden = false;
     $("error-message").textContent = error instanceof TypeError
-      ? "Não foi possível conectar à calculadora. Confira se o terminal continua aberto."
+      ? "A sessão terminou. Abra a calculadora novamente pelo atalho ou pelo terminal."
       : error.message;
     setCalculationStatus("error", "Revise os dados");
   } finally {

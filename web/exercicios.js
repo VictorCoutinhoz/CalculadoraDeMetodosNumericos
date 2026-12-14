@@ -16,6 +16,7 @@ const editorFields = {
 };
 
 function mudarVista(area, focus = false) {
+  if (area === "exercicios") expandResult(false);
   for (const name of areas) {
     const tab = $("aba-" + name);
     const active = area === name;
@@ -184,9 +185,10 @@ async function loadExerciseCatalog() {
   try {
     await fetchCatalog();
     renderExerciseList();
+    showExample();
   } catch (error) {
     $("lista-status").textContent = error instanceof TypeError
-      ? "Não foi possível carregar o catálogo. Confira se o terminal está aberto." : error.message;
+      ? "Não foi possível carregar o catálogo. Abra a calculadora novamente." : error.message;
   }
 }
 
@@ -220,14 +222,28 @@ async function openCalculator(record) {
 }
 
 $("ficha-usar").addEventListener("click", () => openCalculator(selectedRecord));
-$("ficha-resolver").addEventListener("click", async () => {
-  const record = selectedRecord;
+function exampleForMethod() {
+  return exerciseRecords.find(record => !isPersonal(record) && record.metodo === $("metodo").value);
+}
+
+function showExample() {
+  const example = exampleForMethod();
+  $("exemplo").hidden = !example || Boolean(currentExercise) || creatingExercise;
+  if (!$("exemplo").hidden) renderizarEnunciado($("exemplo-enunciado"), example.enunciado_latex);
+}
+
+async function solveExercise(record) {
+  if (!record) return;
   if (!await openCalculator(record)) return;
   selectResultView("quadro");
   if (record.metodo === "newton" && !await derivarFormulario()) return;
   await executarCalculo();
   if (lastResult) $("result-title").focus({preventScroll: true});
-});
+}
+
+document.addEventListener("metodo-alterado", showExample);
+$("abrir-exemplo").addEventListener("click", () => solveExercise(exampleForMethod()));
+$("ficha-resolver").addEventListener("click", () => solveExercise(selectedRecord));
 $("novo-exercicio").addEventListener("click", () => openCalculator(null));
 
 function selectSavedExercise(record) {

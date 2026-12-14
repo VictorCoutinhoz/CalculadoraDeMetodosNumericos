@@ -11,7 +11,8 @@ $sqliteEsperado = '3.53.4'
 $nomeRuntime = "python-$versao-embed-amd64.zip"
 $Destino = (New-Item -ItemType Directory -Path $Destino -Force).FullName
 $temp = Join-Path $Destino ('metodos-' + [guid]::NewGuid().ToString('N'))
-$app = Join-Path $temp 'Metodos Numericos'
+$pasta = Join-Path $temp 'Metodos Numericos'
+$app = Join-Path $pasta 'Aplicativo'
 $runtime = Join-Path $app 'runtime'
 $arquivoFinal = Join-Path $Destino 'Metodos-Numericos-Windows-x64.zip'
 
@@ -29,7 +30,7 @@ try {
         throw 'O SHA-256 do runtime não corresponde ao publicado no Python.org.'
     }
     Expand-Archive -LiteralPath $PythonZip -DestinationPath $runtime
-    foreach ($binario in 'python.exe', '_sqlite3.pyd', 'sqlite3.dll') {
+    foreach ($binario in 'python.exe', 'pythonw.exe', '_sqlite3.pyd', 'sqlite3.dll') {
         $assinatura = Get-AuthenticodeSignature -LiteralPath (Join-Path $runtime $binario)
         if ($assinatura.Status -ne 'Valid' -or
             $assinatura.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -ne 'Python Software Foundation') {
@@ -41,11 +42,14 @@ try {
         throw 'Não foi possível incluir a licença do Python.'
     }
 
-    foreach ($nome in 'abrir_interface.bat', 'interface.py', 'exercicios.py', 'calculadora.py', 'main.py', 'LEIA-ME.txt') {
+    foreach ($nome in 'Abrir Calculadora.bat', 'LEIA-ME.txt') {
+        Copy-Item -LiteralPath (Join-Path $projeto $nome) -Destination $pasta
+    }
+    foreach ($nome in 'abrir_interface.bat', 'desktop.py', 'interface.py', 'exercicios.py', 'calculadora.py', 'main.py') {
         Copy-Item -LiteralPath (Join-Path $projeto $nome) -Destination $app
     }
     $arquivosWeb = @('app.js', 'exercicios.js', 'exercicios.json', 'exportacao-latex.js',
-                     'favicon.svg', 'index.html', 'latex.js', 'notacao-quadro.js', 'quadro.js', 'style.css')
+                     'favicon.svg', 'calculadora.ico', 'index.html', 'latex.js', 'notacao-quadro.js', 'quadro.js', 'style.css')
     $arquivosDistribuidos = @{
         'dados' = @('catalogo.json')
         'expressoes' = @('derivada.py', 'funcoes.py', 'latex.py', 'notacao.py')
@@ -53,11 +57,11 @@ try {
                       'newton.py', 'ponto_medio.py', 'runge_kutta_4ordem.py', 'runge_kutta_sistemas.py')
         'web' = $arquivosWeb
     }
-    foreach ($pasta in $arquivosDistribuidos.Keys) {
-        $alvo = Join-Path $app $pasta
+    foreach ($diretorio in $arquivosDistribuidos.Keys) {
+        $alvo = Join-Path $app $diretorio
         $null = New-Item -ItemType Directory -Path $alvo
-        foreach ($arquivo in $arquivosDistribuidos[$pasta]) {
-            Copy-Item -LiteralPath (Join-Path (Join-Path $projeto $pasta) $arquivo) -Destination $alvo
+        foreach ($arquivo in $arquivosDistribuidos[$diretorio]) {
+            Copy-Item -LiteralPath (Join-Path (Join-Path $projeto $diretorio) $arquivo) -Destination $alvo
         }
     }
 
@@ -67,6 +71,7 @@ import sys
 from contextlib import closing
 
 import interface
+import desktop
 
 assert sqlite3.sqlite_version == sys.argv[1], sqlite3.sqlite_version
 with closing(sqlite3.connect(":memory:")) as conexao:
@@ -76,7 +81,7 @@ with closing(sqlite3.connect(":memory:")) as conexao:
     if ($LASTEXITCODE -ne 0) {
         throw 'O runtime empacotado não conseguiu importar a API ou o SQLite.'
     }
-    Compress-Archive -LiteralPath $app -DestinationPath $arquivoFinal -Force
+    Compress-Archive -LiteralPath $pasta -DestinationPath $arquivoFinal -Force
     Get-Item -LiteralPath $arquivoFinal
 }
 finally {

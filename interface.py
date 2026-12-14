@@ -65,6 +65,7 @@ class ServidorLocal(ThreadingHTTPServer):
         self.token_sessao = secrets.token_urlsafe(32)
         self.conexoes = BoundedSemaphore(MAX_CONEXOES)
         self.calculos = BoundedSemaphore(MAX_CALCULOS)
+        self.abas = None
 
     def process_request(self, request, client_address):
         if self.conexoes.acquire(blocking=False):
@@ -110,7 +111,7 @@ class InterfaceHandler(BaseHTTPRequestHandler):
         if not super().parse_request():
             return False
         if self.headers.get_all("Host") != [self.server.host_local]:
-            return self.rejeitar(403, "Use o endereço local exibido no terminal.")
+            return self.rejeitar(403, "Use o endereço local da calculadora.")
         if self.headers.get_all("Origin") not in (None, [self.server.origem]):
             return self.rejeitar(403, "Origem da requisição não permitida.")
         try:
@@ -125,7 +126,7 @@ class InterfaceHandler(BaseHTTPRequestHandler):
             esquema, _, token = autorizacoes[0].partition(" ") if len(autorizacoes) == 1 else ("", "", "")
             if esquema.lower() != "bearer" or not secrets.compare_digest(
                     token.encode("utf-8"), self.server.token_sessao.encode("ascii")):
-                return self.rejeitar(401, "Abra o endereço completo exibido no terminal para iniciar a sessão.")
+                return self.rejeitar(401, "Abra a calculadora pelo atalho ou use o endereço completo do terminal.")
         return True
 
     def rejeitar(self, status, mensagem):
@@ -181,6 +182,11 @@ class InterfaceHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         rota = self.rota
+        if rota == "/api/aba":
+            abas = self.server.abas
+            self.operacao_json(lambda dados: abas.acompanhar(dados, self.connection)
+                               if abas else {"automatico": False}, 200)
+            return
         if rota == ROTA_EXERCICIOS:
             self.operacao_json(self.server.catalogo.adicionar, 201)
             return
