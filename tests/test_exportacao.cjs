@@ -1,0 +1,218 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const {spawnSync} = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const projeto = path.resolve(__dirname, "..");
+const windowsLauncher = process.platform === "win32" && !process.env.METODOS_TEST_PYTHON;
+const python = process.env.METODOS_TEST_PYTHON || (windowsLauncher ? "py" : "python3");
+const casos = {
+  precisao: {metodo: "bissecao", funcao: "x^2-2", a: "1", b: "2", criterio: "tolerancia", tolerancia: "10^-6"},
+  produto: {metodo: "bissecao", funcao: "3*(x+1)*(x-1/2)*(x-1)", a: "-2", b: "1.5", criterio: "iteracoes", iteracoes: "3"},
+  bissecao: {metodo: "bissecao", funcao: "sqrt(x)-cos(x)", a: "0", b: "1", criterio: "iteracoes", iteracoes: "3"},
+  newton: {metodo: "newton", funcao: "x^2-2", p0: "1.5", criterio: "iteracoes", iteracoes: "2"},
+  euler: {metodo: "euler", funcao: "y", a: "0", b: "1", h: "0.25", alfa: "1"},
+  ponto_medio: {metodo: "ponto_medio", funcao: "t+y", a: "0", b: "1", h: "0.25", alfa: "1"},
+  euler_modificado: {metodo: "euler_modificado", funcao: "t+y", a: "0", b: "1", h: "0.25", alfa: "1"},
+  rk4: {metodo: "rk4", funcao: "y", a: "0", b: "1", h: "0.25", alfa: "1"},
+  sistemas: {metodo: "sistemas", funcao: "y2\n-y1", a: "0", b: "1", h: "0.25", alfa: "1; 0"},
+  adams: {metodo: "adams", funcao: "y", a: "0", b: "1", h: "0.25", alfa: "1"},
+  extremo: {metodo: "bissecao", funcao: "x-1", a: "1", b: "2"},
+  longo: {metodo: "euler", funcao: "0", a: "0", b: "1", h: "0.002", alfa: "1e-8"},
+  comparacao: {metodo: "euler", funcao: "2*t", a: "0", b: "1", h: "0.5", alfa: "1", exata: "t^2+1", comparar: true},
+  largo: {
+    metodo: "sistemas", funcao: Array(20).fill("0").join("\n"), a: "0", b: "1", h: "1",
+    alfa: Array.from({length: 20}, (_, i) => i + 1).join("; "),
+  },
+};
+const calculo = spawnSync(python, [...(windowsLauncher ? ["-3"] : []), "-B", "-c", [
+  "import json, os, sys",
+  "sys.path.insert(0, os.getcwd())",
+  "from calculadora import calcular",
+  "casos = json.loads(sys.stdin.buffer.read())",
+  "print(json.dumps({chave: calcular(dict(dados, quadro=True)) for chave, dados in casos.items()}))",
+].join("\n")], {cwd: projeto, input: JSON.stringify(casos), encoding: "utf8"});
+assert.equal(calculo.status, 0, (calculo.error?.message ?? calculo.stderr) +
+  "\nDefina METODOS_TEST_PYTHON se o executável Python estiver fora do PATH.");
+const resultados = JSON.parse(calculo.stdout);
+
+const navegador = vm.createContext({setTimeout});
+for (const arquivo of ["quadro.js", "notacao-quadro.js", "latex.js", "exportacao-latex.js"]) {
+  const caminho = path.join(projeto, "web", arquivo);
+  if (fs.existsSync(caminho)) vm.runInContext(fs.readFileSync(caminho, "utf8"), navegador, {filename: arquivo});
+}
+const tex = String.raw;
+
+async function exportar(caso, sobrescrever = {}) {
+  assert.equal(typeof navegador.gerarLatex, "function", "a página expõe gerarLatex");
+  return navegador.gerarLatex({
+    resultado: resultados[caso], dados: casos[caso], modo: "ambos", escopo: "todos", ...sobrescrever,
+  });
+}
+
+function guardar(nome, documento) {
+  if (!process.env.LATEX_TEST_OUTPUT) return;
+  fs.mkdirSync(process.env.LATEX_TEST_OUTPUT, {recursive: true});
+  fs.writeFileSync(path.join(process.env.LATEX_TEST_OUTPUT, nome + ".tex"), documento, "utf8");
+}
+
+const metodos = [
+  ["bissecao", "Bisseção", 3, tex`\sqrt{0{,}5}`],
+  ["newton", "Newton", 2, tex`f^{\prime}`],
+  ["euler", "Euler", 5, /w_\{4\} &= .*\n +&\\approx 2\{,\}44140625/],
+  ["ponto_medio", "Ponto médio", 5, tex`k_{2}`],
+  ["euler_modificado", "Euler modificado", 5, tex`k_{2}`],
+  ["rk4", "Runge-Kutta", 5, tex`k_{4}`],
+  ["sistemas", "Runge-Kutta", 5, /k_\{1\} &=/],
+  ["adams", "Adams-Bashforth", 5, /55\s*\\cdot/],
+];
+
+for (const [chave, nome, linhas, formula] of metodos) {
+  test(`${chave} inclui dados, resultado, todas as linhas e as etapas do método`, async () => {
+    const documento = await exportar(chave);
+    assert.match(documento, /^\\documentclass/m);
+    assert.ok(documento.trimEnd().endsWith(tex`\end{document}`));
+    assert.ok(documento.includes(nome));
+    assert.ok(documento.includes(tex`\section*{Dados do cálculo}`));
+    assert.ok(documento.includes(tex`\section*{Resultado}`));
+    assert.equal([...documento.matchAll(/^\s*\\\(\d+\\\) &/gm)].length, linhas);
+    const resolucao = documento.split(tex`\section*{Resolução}`)[1];
+    assert.ok(resolucao);
+    assert.ok(typeof formula === "string" ? resolucao.includes(formula) : formula.test(resolucao));
+    guardar(chave, documento);
+  });
+}
+
+test("organiza a bisseção em blocos alinhados e mantém a função nos dados", async () => {
+  const documento = await exportar("bissecao", {
+    exercicio: {
+      id: "acervo-bissecao-01",
+      nome: "Exercício 1 · √x − cos(x) · p₃",
+      origem: {tipo: "notas_de_aula", item: "Exercício 1", pagina_impressa: 12},
+      enunciado_latex: "Calcule $p_3$.",
+    },
+  });
+  assert.match(documento, /^% Enunciado e referência$/m);
+  assert.match(documento, /\\section\*\{Enunciado\}/);
+  assert.doesNotMatch(documento, /\\surd/);
+  const [, resolucao] = documento.split("\\section*{Resolução}");
+  assert.equal((resolucao.match(/\\begin\{align\*\}/g) ?? []).length, 3);
+  assert.doesNotMatch(resolucao, /f\(x\)\s*=?\s*\\sqrt/);
+  assert.match(resolucao, /^  p_\{3\} &= \\frac\{/m);
+  assert.match(resolucao, /^  p_\{3\} &= .*\\approx 0\{,\}625/m);
+  assert.match(documento, /^  \\toprule/m);
+  guardar("bissecao-ficha", documento);
+});
+
+test("a bisseção por tolerância permite quebrar a linha entre as duas avaliações", async () => {
+  const documento = await exportar("precisao");
+  guardar("precisao", documento);
+  const trecho = documento.split("\\subsection*{Iteração 19}")[1].split("\\subsection*")[0];
+  assert.match(trecho, /p_\{19\} &= \\frac/);
+  const avaliacoes = trecho.split("\\end{align*}")[1];
+  assert.equal((avaliacoes.match(/\\mbox\{\\\(f\(1\{,\}\d+\).*\\approx/g) ?? []).length, 2);
+  assert.ok(avaliacoes.includes("\\qquad\n"));
+});
+
+test("folha A4 do exercício 2a mantém sinais e intervalos em notação matemática", async () => {
+  const documento = await exportar("produto", {exercicio: {
+    nome: "Exercício 2a", enunciado_latex: "Procure a raiz em $[-2;1,5]$.",
+  }});
+  assert.match(documento, /12pt,a4paper/);
+  assert.ok(documento.includes(tex`\frac{-2 - 0{,}25}{2}`));
+  assert.ok(documento.includes(tex`p_{3}\approx -0{,}6875`));
+  assert.ok(documento.includes(tex`[-1{,}125;\,-0{,}25]`));
+  assert.doesNotMatch(documento, /f\(p\d\)|\+ -/);
+  assert.ok(documento.includes(tex`\endhead`));
+  guardar("produto", documento);
+});
+
+test("a resolução do passo selecionado inclui todas as componentes do sistema", async () => {
+  const documento = await exportar("sistemas", {modo: "resolucao", escopo: "atual", passo: 2});
+  assert.doesNotMatch(documento, /\\begin\{longtable\}/);
+  assert.deepEqual([...documento.matchAll(/\\subsection\*\{Passo (\d+)\}/g)].map((partes) => partes[1]), ["2"]);
+  assert.match(documento, /Componente .*y_\{1\}/);
+  assert.match(documento, /Componente .*y_\{2\}/);
+  assert.match(documento, /f_\{1\} = y_\{2\}/);
+  assert.match(documento, /\\frac\{k_\{1\} \+ 2 \\cdot k_\{2\} \+ 2 \\cdot k_\{3\} \+ k_\{4\}\}\{6\}/);
+  guardar("sistemas-passo", documento);
+});
+
+test("Adams-Bashforth calcula as inclinações e as reutiliza na atualização", async () => {
+  const documento = await exportar("adams", {modo: "resolucao", escopo: "atual", passo: 4});
+  assert.match(documento, /f_\{3\} &= 2\{,\}1169580259/);
+  assert.match(documento, /55 \\cdot f_\{3\} - 59 \\cdot f_\{2\}/);
+});
+
+test("raiz no extremo sai na tabela vazia e na resolução do passo inicial", async () => {
+  const documento = await exportar("extremo", {escopo: "atual", passo: -1});
+  assert.match(documento, /Raiz.*(?:=|\\approx) 1/);
+  assert.match(documento, /f.*1.*-.*1\s*=\s*0/);
+  assert.match(documento, /Nenhuma iteração/);
+  guardar("extremo", documento);
+});
+
+test("preserva o enunciado, escapa texto e identifica a variação calculada", async () => {
+  const exercicio = {
+    nome: "Questão_3 · p₃ & 10% #1 $7 {a} \\ caminho ~ ^",
+    enunciado_latex: tex`Aproxime $\sqrt{x}-\cos(x)$ com 50% de margem.
+
+\[\frac{1}{2}\in[0;1]\]
+
+Texto \(p_3\) e $$x^2$$. Inseguro $\input{arquivo}$ e incompleto $\frac{1}$.`,
+    observacao: "Nota pessoal: 100% & acentuação.",
+    origem: {tipo: "notas_de_aula", item: "Exercício 1", pagina_impressa: 12, pagina_no_pdf: [13]},
+    fonte: {autor: "Ranon de Souza Gomes", titulo: "Notas de Aula", local: "Macapá", ano: 2026},
+  };
+  const documento = await exportar("bissecao", {modo: "tabela", exercicio, variacao: true});
+  assert.match(documento, /Questão\\_3/);
+  assert.match(documento, /\\& 10\\% \\#1 \\\$7 \\\{a\\\}/);
+  assert.match(documento, /\\\(\\sqrt\{x\}-\\cos\s*\(x\)\\\)/);
+  assert.ok(documento.includes(tex`\frac{1}{2}\in`));
+  assert.match(documento, /50\\% de margem/);
+  assert.match(documento, /Variação do exercício/);
+  assert.match(documento, /Ranon de Souza Gomes/);
+  assert.match(documento, /p\.~12/);
+  assert.match(documento, /100\\% \\& acentuação/);
+  assert.doesNotMatch(documento, /\\input\{/);
+  assert.doesNotMatch(documento, /\\section\*\{Resolução\}/);
+  guardar("variacao", documento);
+});
+
+test("cálculo longo produz todas as 501 linhas e cede execução entre os lotes", async () => {
+  const progresso = [];
+  let cedeu = false;
+  setTimeout(() => { cedeu = true; }, 0);
+  const documento = await exportar("longo", {modo: "tabela", progresso: (percentual) => progresso.push(percentual)});
+  assert.equal([...documento.matchAll(/^\s*\\\(\d+\\\) &/gm)].length, 501);
+  assert.ok(documento.includes(tex`1\cdot 10^{-8}`));
+  assert.ok(documento.includes(tex`\endhead`));
+  assert.ok(cedeu);
+  assert.equal(progresso[0], 0);
+  assert.ok(progresso.some((percentual) => percentual > 0 && percentual < 100));
+  assert.equal(progresso.at(-1), 100);
+  guardar("longo", documento);
+});
+
+test("tabela larga preserva as vinte componentes e as duas linhas calculadas", async () => {
+  const documento = await exportar("largo", {modo: "tabela"});
+  const tabelas = documento.split(tex`\begin{longtable}`).slice(1);
+  assert.ok(tabelas.length > 1);
+  assert.match(tabelas.at(-1), /y_\{20\}/);
+  for (const tabela of tabelas) {
+    assert.equal([...tabela.matchAll(/^\s*\\\([01]\\\) &/gm)].length, 2);
+  }
+  guardar("largo", documento);
+});
+
+test("tabela acompanha a solução exata e o erro nos tempos realmente calculados", async () => {
+  const documento = await exportar("comparacao", {modo: "tabela"});
+  assert.match(documento, /Valor exato/);
+  assert.match(documento, /Erro absoluto/);
+  assert.ok(documento.includes(tex`\(2\) & \(1\) & \(1{,}5\) & \(2\) & \(0{,}5\)`));
+  guardar("comparacao", documento);
+});

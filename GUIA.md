@@ -63,6 +63,14 @@ Na raiz do projeto, execute `python -B -m unittest discover -s tests -v`. Os tes
 
 Para incluir a interface, instale o Playwright no ambiente de desenvolvimento com `python -m pip install playwright`. No Windows, os testes usam o Microsoft Edge instalado. Nos demais sistemas, execute também `python -m playwright install chromium`. Repita o comando de testes.
 
+Para testar a notação matemática, o quadro e a exportação LaTeX, use o Node.js 20 ou superior na raiz do projeto.
+
+```sh
+node --test tests/test_quadro_adams.cjs tests/test_latex_web.cjs tests/test_exportacao.cjs
+```
+
+Os testes de exportação usam `py -3` no Windows e `python3` nos demais sistemas. Se necessário, defina `METODOS_TEST_PYTHON` com o caminho do executável do Python. Para inspecionar os documentos gerados, defina `LATEX_TEST_OUTPUT` com o caminho de uma pasta vazia antes de executar os testes. O arquivo `precisao.tex` contém a bisseção de `x^2-2` com tolerância de 10⁻⁶. Ao compilar, confira se as avaliações da iteração 19 e a tabela cabem nas margens do A4.
+
 ### Gerar o ZIP portátil para distribuição
 
 Com o PowerShell 7 no Windows, execute `pwsh -NoProfile -File scripts/empacotar-windows.ps1`. O script confere o SHA-256 do pacote oficial do Python 3.15.3 e as assinaturas dos binários do Python e do SQLite antes de gerar `dist/Metodos-Numericos-Windows-x64.zip`. A versão de SQLite incluída e verificada é 3.53.4. Use `-PythonZip` para fornecer uma cópia local do runtime oficial e gerar o pacote offline.
