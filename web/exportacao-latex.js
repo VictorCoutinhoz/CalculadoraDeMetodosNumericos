@@ -353,7 +353,8 @@ function iteracaoBissecaoLatex(resultado, indice) {
   const soma = valorEmLatex(a) + (b < 0 ? " - " : " + ") + valorEmLatex(Math.abs(b));
   const linhas = [
     "\\begin{align*}",
-    "  " + ponto + " &= \\frac{" + soma + "}{2} \\approx " + valorEmLatex(p) + " \\\\",
+    "  " + ponto + " &= \\frac{" + soma + "}{2} \\approx " + valorEmLatex(p),
+    "\\end{align*}",
   ];
   // A expressão completa está nos dados. Evite repeti-la se ocupar mais de uma linha.
   const valor = numeroParaExportar(p);
@@ -362,7 +363,10 @@ function iteracaoBissecaoLatex(resultado, indice) {
   if (fa != null) avaliacoes.push("f(" + valorEmLatex(a) + ") \\approx " + valorEmLatex(fa));
   avaliacoes.push("f(" + valorEmLatex(p) + ")" + (substituicao.length <= 26 ? " = " + expressaoEmLatex(substituicao) : "") +
     " \\approx " + valorEmLatex(fp));
-  linhas.push("  &\\quad " + avaliacoes.join(",\\qquad "), "\\end{align*}");
+  // O LaTeX pode quebrar no espaço entre as avaliações, mantendo cada conta inteira.
+  linhas.push("\\begingroup\\raggedright",
+    avaliacoes.map(conta => "  \\mbox{\\(" + conta + "\\)}").join("\\qquad\n"),
+    "\\par\\endgroup");
   if (proxima) {
     const sinais = proxima[1] === a ? "sinais opostos" : "o mesmo sinal";
     linhas.push("\\(f(a)\\) e \\(f(" + ponto + ")\\) têm " + sinais +
@@ -537,7 +541,7 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
       const cabecalho = "  " + grupo.map((coluna) => coluna.cabecalho).join(" & ") + " \\\\";
       partes.push(
         "\\begingroup", "\\small", "\\setlength{\\LTleft}{0pt}", "\\setlength{\\LTright}{0pt}",
-        "\\setlength{\\tabcolsep}{4pt}", "\\renewcommand{\\arraystretch}{1.17}",
+        "\\setlength{\\tabcolsep}{3pt}", "\\renewcommand{\\arraystretch}{1.17}",
         "\\begin{longtable}{@{\\extracolsep{\\fill}}" + "r".repeat(grupo.length) + "@{}}",
         "  \\toprule", cabecalho, "  \\midrule", "  \\endfirsthead", "",
         "  \\toprule", cabecalho, "  \\midrule", "  \\endhead",
