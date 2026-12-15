@@ -62,7 +62,13 @@ function trackTab() {
       const {automatico, renovar} = await notify(true);
       if (!automatico) return;
       if (renovar) delay = 0;
-    } catch {
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error.status === 401 || error.status === 403) {
+        // Um novo endereço de sessão dispara sessao-api e inicia outro acompanhamento.
+        stopTracking = null;
+        return;
+      }
       delay = 1000;
     }
     if (!signal.aborted) timer = setTimeout(refresh, delay);
@@ -239,6 +245,8 @@ function invalidate() {
 function updateCalculateButton() {
   const needsDerivative = $("metodo").value === "newton" && $("derivative-preview").hidden;
   $("calcular").disabled = calculating || needsDerivative;
+  $("abrir-exemplo").disabled = calculating;
+  $("ficha-resolver").disabled = calculating;
 }
 
 function resetDerivative() {
@@ -337,6 +345,7 @@ function showExerciseContext(exercise, keepOriginal = false) {
   $("exercicio-contexto").hidden = !exercise;
   if (!keepOriginal) $("exercicio-contexto").open = false;
   updateExerciseVariation();
+  document.dispatchEvent(new Event("contexto-exercicio-alterado"));
 }
 
 function resetReferences() {
@@ -425,7 +434,6 @@ function chooseMethod(method, exercise = null) {
   const defaults = exercise || creatingExercise ? {criterio: "tolerancia"} : {};
   fill({...defaults, ...exercise?.configuracao});
   showExerciseContext(exercise);
-  document.dispatchEvent(new Event("metodo-alterado"));
   refreshAdamsPreview();
 }
 

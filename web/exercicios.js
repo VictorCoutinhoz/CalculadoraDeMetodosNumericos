@@ -233,7 +233,7 @@ function showExample() {
 }
 
 async function solveExercise(record) {
-  if (!record) return;
+  if (!record || calculating) return;
   if (!await openCalculator(record)) return;
   selectResultView("quadro");
   if (record.metodo === "newton" && !await derivarFormulario()) return;
@@ -241,7 +241,7 @@ async function solveExercise(record) {
   if (lastResult) $("result-title").focus({preventScroll: true});
 }
 
-document.addEventListener("metodo-alterado", showExample);
+document.addEventListener("contexto-exercicio-alterado", showExample);
 $("abrir-exemplo").addEventListener("click", () => solveExercise(exampleForMethod()));
 $("ficha-resolver").addEventListener("click", () => solveExercise(selectedRecord));
 $("novo-exercicio").addEventListener("click", () => openCalculator(null));
