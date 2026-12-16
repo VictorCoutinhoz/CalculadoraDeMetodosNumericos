@@ -103,16 +103,28 @@ test("organiza a bisseção em blocos alinhados e mantém a função nos dados",
   assert.equal((resolucao.match(/\\begin\{align\*\}/g) ?? []).length, 3);
   assert.doesNotMatch(resolucao, /f\(x\)\s*=?\s*\\sqrt/);
   assert.match(resolucao, /^  p_\{3\} &= \\frac\{/m);
-  assert.match(resolucao, /^  p_\{3\} &= .*\\approx 0\{,\}625/m);
+  assert.match(resolucao, /^  p_\{3\} &= .* = 0\{,\}625/m);
   assert.match(documento, /^  \\toprule/m);
   guardar("bissecao-ficha", documento);
+});
+
+test("a bisseção distingue a média exata, a avaliação arredondada e a estimativa da raiz", async () => {
+  const documento = await exportar("bissecao");
+  assert.ok(documento.includes("p_{1} &= \\frac{0 + 1}{2} = 0{,}5"));
+  assert.ok(documento.includes("f(0) = -1"));
+  assert.match(documento, /f\(0\{,\}5\) = .*\\approx -0\{,\}1704757807/);
+  assert.ok(documento.includes("x \\approx p_{3} = 0{,}625"));
+  const polinomio = await exportar("precisao");
+  assert.ok(polinomio.includes("f(1{,}5) = {1{,}5}^{2} - 2 = 0{,}25"));
+  assert.match(polinomio, /p_\{19\} &\\approx \\frac.*\\approx/);
+  assert.ok((await exportar("extremo")).includes("Resíduo \\(f(p) = 0\\)"));
 });
 
 test("a bisseção por tolerância permite quebrar a linha entre as duas avaliações", async () => {
   const documento = await exportar("precisao");
   guardar("precisao", documento);
   const trecho = documento.split("\\subsection*{Iteração 19}")[1].split("\\subsection*")[0];
-  assert.match(trecho, /p_\{19\} &= \\frac/);
+  assert.match(trecho, /p_\{19\} &\\approx \\frac/);
   const avaliacoes = trecho.split("\\end{align*}")[1];
   assert.equal((avaliacoes.match(/\\mbox\{\\\(f\(1\{,\}\d+\).*\\approx/g) ?? []).length, 2);
   assert.ok(avaliacoes.includes("\\qquad\n"));
@@ -124,7 +136,7 @@ test("folha A4 do exercício 2a mantém sinais e intervalos em notação matemá
   }});
   assert.match(documento, /12pt,a4paper/);
   assert.ok(documento.includes(tex`\frac{-2 - 0{,}25}{2}`));
-  assert.ok(documento.includes(tex`p_{3}\approx -0{,}6875`));
+  assert.ok(documento.includes("x \\approx p_{3} = -0{,}6875"));
   assert.ok(documento.includes(tex`[-1{,}125;\,-0{,}25]`));
   assert.doesNotMatch(documento, /f\(p\d\)|\+ -/);
   assert.ok(documento.includes(tex`\endhead`));

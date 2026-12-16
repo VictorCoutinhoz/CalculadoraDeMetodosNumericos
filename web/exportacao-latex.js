@@ -345,24 +345,87 @@ function valoresUsadosEmLatex(resultado, dados, chave) {
   return linhas;
 }
 
+// Para escrever "=" precisamos confirmar a conta com os decimais impressos.
+// A escala é fixa e as operações são limitadas. Na dúvida, usamos aproximação.
+const escalaLatex = 10n ** 12n;
+function decimalLatex(texto) {
+  const partes = /^(-?\d{1,12})(?:\.(\d{1,12}))?$/.exec(texto);
+  return partes ? BigInt(partes[1] + (partes[2] ?? "").padEnd(12, "0")) : null;
+}
+
+function valorSemArredondar(valor) {
+  const texto = numeroParaExportar(valor);
+  return Number(texto) === valor ? decimalLatex(texto) : null;
+}
+
+function mediaExataLatex([, a, b, p]) {
+  const [inicio, fim, meio] = [a, b, p].map(valorSemArredondar);
+  return inicio !== null && fim !== null && meio !== null && inicio + fim === 2n * meio;
+}
+
+function avaliacaoExataLatex(expressao, argumento, resultado) {
+  const x = valorSemArredondar(argumento);
+  const esperado = valorSemArredondar(resultado);
+  if (!expressao || x === null || esperado === null) return false;
+  const unidade = escalaLatex;
+  const dividir = (a, b) => b !== 0n && a % b === 0n ? a / b : null;
+  try {
+    return expressaoDoQuadro(expressao, {
+      grupo: valor => valor,
+      numero: decimalLatex,
+      simbolo: nome => nome === "x" ? x : null,
+      indice: () => null,
+      unario: (op, a) => a === null || op === "+" ? a : -a,
+      binario(op, a, b) {
+        if (a === null || b === null) return null;
+        if (op === "+") return a + b;
+        if (op === "−") return a - b;
+        if (op === "/") return dividir(a * unidade, b);
+        if (a > unidade ** 2n || a < -(unidade ** 2n)) return null;
+        if (op === "·") return dividir(a * b, unidade);
+        if (op === "^" && b % unidade === 0n && b >= unidade && b <= 10n * unidade) {
+          const n = b / unidade;
+          return dividir(a ** n, unidade ** (n - 1n));
+        }
+        return null;
+      },
+      chamada(nome, args) {
+        if (args.length !== 1) return null;
+        const [a] = args;
+        if (a === 0n && ["sqrt", "sin", "sen", "tan"].includes(nome)) return 0n;
+        if (a === 0n && ["cos", "exp"].includes(nome)) return unidade;
+        if (a === unidade && ["ln", "log"].includes(nome)) return 0n;
+        if (a === unidade && nome === "sqrt") return unidade;
+        return null;
+      },
+    }) === esperado;
+  } catch (erro) {
+    if (erro instanceof SyntaxError || erro instanceof RangeError) return false;
+    throw erro;
+  }
+}
+
 function iteracaoBissecaoLatex(resultado, indice) {
   const [i, a, b, p, fp] = resultado.linhas[indice];
   const fa = resultado.quadro.etapas?.[indice]?.[0];
   const proxima = resultado.linhas[indice + 1];
   const ponto = "p_{" + i + "}";
   const soma = valorEmLatex(a) + (b < 0 ? " - " : " + ") + valorEmLatex(Math.abs(b));
+  const sinal = mediaExataLatex(resultado.linhas[indice]) ? "=" : "\\approx";
   const linhas = [
     "\\begin{align*}",
-    "  " + ponto + " &= \\frac{" + soma + "}{2} \\approx " + valorEmLatex(p),
+    "  " + ponto + " &" + sinal + " \\frac{" + soma + "}{2} " + sinal + " " + valorEmLatex(p),
     "\\end{align*}",
   ];
   // A expressão completa está nos dados. Evite repeti-la se ocupar mais de uma linha.
   const valor = numeroParaExportar(p);
-  const substituicao = resultado.quadro.expressoes[0].replace(/\bx\b/g, p < 0 ? "(" + valor + ")" : valor);
+  const expressao = resultado.quadro.expressoes[0];
+  const substituicao = expressao.replace(/\bx\b/g, p < 0 ? "(" + valor + ")" : valor);
+  const avaliar = (x, fx) => (avaliacaoExataLatex(expressao, x, fx) ? " = " : " \\approx ") + valorEmLatex(fx);
   const avaliacoes = [];
-  if (fa != null) avaliacoes.push("f(" + valorEmLatex(a) + ") \\approx " + valorEmLatex(fa));
+  if (fa != null) avaliacoes.push("f(" + valorEmLatex(a) + ")" + avaliar(a, fa));
   avaliacoes.push("f(" + valorEmLatex(p) + ")" + (substituicao.length <= 26 ? " = " + expressaoEmLatex(substituicao) : "") +
-    " \\approx " + valorEmLatex(fp));
+    avaliar(p, fp));
   // O LaTeX pode quebrar no espaço entre as avaliações, mantendo cada conta inteira.
   linhas.push("\\begingroup\\raggedright",
     avaliacoes.map(conta => "  \\mbox{\\(" + conta + "\\)}").join("\\qquad\n"),
@@ -520,6 +583,10 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
   partes.push("% Resultado", "\\Needspace{5\\baselineskip}", "\\section*{Resultado}", "");
   const resultados = resultado.resultado.map((valor, i) => {
     const rotulo = resultado.rotulos?.[i] ?? (raiz ? "Raiz" : sistema ? "y" + (i + 1) : "y");
+    if (chave === "bissecao" && linhas.length && mediaExataLatex(linhas.at(-1))) {
+      const raizExata = resultado.estado === "exata";
+      return (raizExata ? "x = " : "x \\approx ") + expressaoEmLatex(rotulo) + " = " + valorEmLatex(valor);
+    }
     const igualdade = resultado.estado === "exata" ? " = " : "\\approx ";
     return expressaoEmLatex(rotulo) + igualdade + numeroEmLatex(numeroParaExportar(valor));
   });
@@ -528,7 +595,10 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
   if (raiz) {
     const resumo = [];
     if (detalhes.iteracoes !== undefined) resumo.push(escaparTextoLatex(detalhes.iteracoes) + (detalhes.iteracoes === 1 ? " iteração" : " iterações"));
-    if (detalhes.residuo !== undefined) resumo.push("Resíduo \\(f(p) \\approx " + valorEmLatex(detalhes.residuo) + "\\)");
+    if (detalhes.residuo !== undefined) {
+      const exato = avaliacaoExataLatex(resultado.quadro?.expressoes[0], resultado.resultado[0], detalhes.residuo);
+      resumo.push("Resíduo \\(f(p) " + (exato ? "= " : "\\approx ") + valorEmLatex(detalhes.residuo) + "\\)");
+    }
     if (resumo.length) partes.push("\\quad " + resumo.join("\\quad "));
   }
   partes.push("\\par", "");
