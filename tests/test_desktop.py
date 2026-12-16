@@ -7,6 +7,7 @@ from contextlib import closing
 from http.client import HTTPConnection
 from pathlib import Path
 from threading import Thread
+from time import monotonic, sleep
 from unittest.mock import patch
 
 from interface import criar_servidor
@@ -30,6 +31,43 @@ class ServidorDeTeste(unittest.TestCase):
 
 
 class TestDesktop(ServidorDeTeste):
+    def test_suspensao_nao_desconta_tempo_da_aba_nem_prolonga_fechamento(self):
+        from desktop import Abas
+        with patch("desktop.monotonic", return_value=0) as tempo:
+            abas = Abas()
+            registro = {"aba": "a" * 32, "aberta": True}
+            abas.atualizar(registro)
+            for segundo in range(1, 55):
+                tempo.return_value = segundo
+                self.assertTrue(abas.ativas())
+            tempo.return_value += 600
+            self.assertTrue(abas.ativas())
+            tempo.return_value += 1
+            abas.atualizar(registro)
+            for segundo in range(80):
+                tempo.return_value += 1
+                self.assertTrue(abas.ativas())
+            abas.atualizar(dict(registro, aberta=False))
+            tempo.return_value += 7
+            self.assertFalse(abas.ativas())
+
+    def test_congelamento_preserva_so_a_aba_pausada_e_tem_limite(self):
+        from desktop import Abas
+        with patch("desktop.monotonic", return_value=0) as tempo:
+            abas = Abas()
+            registro = {"aba": "b" * 32, "aberta": True}
+            abas.atualizar({"aba": "a" * 32, "aberta": True})
+            abas.atualizar(registro)
+            abas.atualizar(dict(registro, congelada=True))
+            for segundo in range(1, 181):
+                tempo.return_value = segundo
+                abas.ativas()
+            self.assertEqual(set(abas.prazos), {"b" * 32})
+            for segundo in range(181, 7202):
+                tempo.return_value = segundo
+                abas.ativas()
+            self.assertFalse(abas.ativas())
+
     def enviar(self, aba, aberta, autenticar=True):
         headers = {"Content-Type": "application/json"}
         if autenticar:
@@ -72,11 +110,14 @@ class TestDesktop(ServidorDeTeste):
             self.assertFalse(abas.ativas())
             self.servidor.abas = abas = Abas()
             self.enviar("d" * 32, True)
-            tempo.return_value += 70
+            for _ in range(70):
+                tempo.return_value += 1
+                self.assertTrue(abas.ativas())
             self.enviar("d" * 32, True)
-            tempo.return_value += 75
-            self.assertTrue(abas.ativas())
-            tempo.return_value += 25
+            for _ in range(94):
+                tempo.return_value += 1
+                self.assertTrue(abas.ativas())
+            tempo.return_value += 2
             self.assertFalse(abas.ativas())
 
     def test_desconexao_sem_pagehide_libera_aba(self):
@@ -124,8 +165,11 @@ class TestInterfaceDesktop(ServidorDeTeste):
         pagina.click("#aba-tabela")
         self.assertIn("0.625", pagina.locator("#table-body tr").last.inner_text())
         pagina.click("#ampliar")
+        self.assertIsNone(pagina.get_attribute("#ampliar", "aria-pressed"))
+        expect(pagina.locator("#ampliar")).to_have_accessible_name("Voltar ao formulário")
         self.assertFalse(pagina.locator("#formulario").is_visible())
         pagina.keyboard.press("Escape")
+        expect(pagina.locator("#ampliar")).to_have_accessible_name("Ampliar")
         self.assertTrue(pagina.locator("#formulario").is_visible())
         pagina.click("#aba-exercicios")
         pagina.click('[data-id="acervo-adams-01"]')
@@ -187,6 +231,57 @@ class TestInterfaceDesktop(ServidorDeTeste):
         pagina.click("#editor-confirmar")
         expect(pagina.locator("#exercicio-titulo")).to_have_text("Minha raiz")
         self.assertFalse(pagina.is_visible("#exemplo"))
+
+    def test_primeira_coluna_acompanha_o_fundo_da_linha(self):
+        pagina = self.pagina
+        pagina.goto(self.url)
+        pagina.click("#abrir-exemplo")
+        pagina.click("#aba-tabela")
+        pagina.click("#ampliar")
+        for tema in ("claro", "escuro", "doutor"):
+            pagina.select_option("#tema", tema)
+            pagina.locator("#table-body tr").nth(1).hover()
+            self.assertTrue(pagina.locator("#table-body tr").evaluate_all("""linhas =>
+                linhas.every(tr => getComputedStyle(tr.cells[0]).backgroundColor ===
+                    getComputedStyle(tr).backgroundColor)"""))
+
+    def test_aba_congelada_volta_a_calcular_e_fecha(self):
+        from desktop import Abas
+        abas = self.servidor.abas = Abas()
+        pagina = self.pagina
+        pagina.goto(self.url)
+        expect(pagina.locator("#abrir-exemplo")).to_be_visible()
+        with pagina.expect_response(lambda r: r.url.endswith("/api/aba") and
+                                    r.request.post_data_json.get("congelada")):
+            pagina.evaluate("document.dispatchEvent(new Event('freeze'))")
+        self.assertTrue(abas.congeladas)
+        pagina.evaluate("document.dispatchEvent(new Event('resume'))")
+        pagina.click("#abrir-exemplo")
+        expect(pagina.locator("#resultado")).to_be_visible()
+        pagina.close()
+        fim = monotonic() + 3
+        while abas.prazos and monotonic() < fim:
+            sleep(0.05)
+        self.assertFalse(abas.prazos)
+
+    def test_falhas_de_conexao_encerram_tentativas_com_aviso(self):
+        pagina = self.pagina
+        pedidos = []
+
+        def recusar(rota):
+            pedidos.append(rota.request)
+            rota.abort("connectionrefused")
+
+        pagina.route("**/api/aba", recusar)
+        pagina.goto(self.url)
+        expect(pagina.locator("#aviso-sessao")).to_contain_text("atalho", timeout=6000)
+        expect(pagina.locator("#aviso-sessao")).to_be_visible(timeout=6000)
+        pagina.wait_for_timeout(1300)
+        self.assertEqual(len(pedidos), 3)
+        pagina.unroute("**/api/aba")
+        with pagina.expect_response("**/api/aba"):
+            pagina.goto(self.url)
+        expect(pagina.locator("#aviso-sessao")).not_to_be_visible()
 
     def test_sessao_invalida_para_de_renovar_e_aceita_nova_sessao(self):
         pagina = self.pagina

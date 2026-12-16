@@ -19,7 +19,9 @@ Você pode escolher **Claro**, **Escuro** ou **Doutor** no menu **Tema**.
 
 Extraia o novo ZIP em outra pasta e execute **Abrir Calculadora.bat**. O atalho da Área de Trabalho passa a abrir a nova versão. Se o Windows impedir a criação do atalho, continue usando o `.bat`.
 
-Ao fechar a última aba, aguarde alguns segundos para o servidor encerrar. Se o navegador fechar sem avisar e a desconexão passar despercebida, a sessão expira em até cerca de 95 segundos. No modo de diagnóstico com `abrir_interface.bat`, encerre pelo terminal com **Ctrl+C**.
+Ao fechar a última aba, aguarde alguns segundos para o servidor encerrar. O tempo de suspensão do computador não conta para a renovação das abas. Se o navegador congelar uma guia, a calculadora mantém a sessão por até duas horas. Ao voltar à guia, ela retoma a comunicação.
+
+Se o navegador fechar sem avisar e a desconexão passar despercebida, o servidor aguarda até 95 segundos para abas comuns ou até duas horas para guias congeladas. Se aparecer um aviso de sessão interrompida, abra a calculadora pelo atalho. No modo de diagnóstico com `abrir_interface.bat`, encerre pelo terminal com **Ctrl+C**.
 
 Para fazer uma cópia de segurança, feche a calculadora. Cole `%LOCALAPPDATA%\MetodosNumericos` na barra de endereços do Explorador de Arquivos e copie o arquivo `exercicios.sqlite3` para um local seguro.
 

@@ -1030,8 +1030,15 @@ td {
 th:first-child, td:first-child {
   position: sticky;
   left: 0;
-  background: var(--raised);
   text-align: center;
+}
+
+tbody tr {
+  background: var(--paper);
+}
+
+td:first-child {
+  background: inherit;
 }
 
 th:first-child {

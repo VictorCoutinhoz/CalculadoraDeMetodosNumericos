@@ -47,38 +47,54 @@ let stopTracking;
 function trackTab() {
   if (!apiSession) return;
   stopTracking?.();
+  const aviso = $("aviso-sessao");
+  aviso.hidden = true;
   const aba = crypto.randomUUID().replaceAll("-", "");
   const controller = new AbortController();
   const {signal} = controller;
   let timer;
-  const notify = aberta => fetchApi("/api/aba", {
-    method: "POST", keepalive: !aberta, signal: aberta ? signal : undefined,
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({aba, aberta, acompanhar: aberta}),
-  });
+  let falhas = 0;
+  const notify = (aberta, congelada = false) => {
+    const acompanhar = aberta && !congelada;
+    return fetchApi("/api/aba", {
+      method: "POST", keepalive: !acompanhar, signal: acompanhar ? signal : undefined,
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({aba, aberta, acompanhar, congelada}),
+    });
+  };
+  const limpar = () => {
+    clearTimeout(timer);
+    controller.abort();
+    stopTracking = null;
+  };
   const refresh = async () => {
     let delay = 15000;
     try {
       const {automatico, renovar} = await notify(true);
-      if (!automatico) return;
+      if (signal.aborted) return;
+      if (!automatico) return limpar();
+      falhas = 0;
       if (renovar) delay = 0;
     } catch (error) {
       if (signal.aborted) return;
-      if (error.status === 401 || error.status === 403) {
-        // Um novo endereço de sessão dispara sessao-api e inicia outro acompanhamento.
-        stopTracking = null;
+      if (error.status === 401 || error.status === 403 || ++falhas >= 3) {
+        limpar();
+        aviso.hidden = false;
         return;
       }
-      delay = 1000;
+      delay = 1000 * falhas;
     }
     if (!signal.aborted) timer = setTimeout(refresh, delay);
   };
   stopTracking = () => {
-    clearTimeout(timer);
-    controller.abort();
+    limpar();
     notify(false).catch(() => {});
-    stopTracking = null;
   };
+  document.addEventListener("freeze", () => {
+    clearTimeout(timer);
+    notify(true, true).catch(() => {});
+  }, {signal});
+  document.addEventListener("resume", trackTab, {signal});
   refresh();
 }
 window.addEventListener("pageshow", trackTab);
@@ -698,7 +714,6 @@ function setupSequence() {
 function expandResult(expanded) {
   document.body.classList.toggle("expanded", expanded);
   const button = $("ampliar");
-  button.setAttribute("aria-pressed", String(expanded));
   button.querySelector("span").textContent = expanded ? "Voltar ao formulário" : "Ampliar";
   button.title = expanded ? "Voltar ao formulário (Esc)" : "Ampliar o quadro e a tabela";
 }

@@ -184,8 +184,12 @@ class InterfaceHandler(BaseHTTPRequestHandler):
         rota = self.rota
         if rota == "/api/aba":
             abas = self.server.abas
-            self.operacao_json(lambda dados: abas.acompanhar(dados, self.connection)
-                               if abas else {"automatico": False}, 200)
+            try:
+                self.operacao_json(lambda dados: abas.acompanhar(dados, self.connection)
+                                   if abas else {"automatico": False}, 200)
+            except ConnectionError:
+                # Ao fechar ou retomar a aba, o navegador cancela a espera em curso.
+                pass
             return
         if rota == ROTA_EXERCICIOS:
             self.operacao_json(self.server.catalogo.adicionar, 201)

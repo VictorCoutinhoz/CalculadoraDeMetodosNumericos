@@ -15,6 +15,8 @@ from interface import ErroCatalogo, criar_servidor, importar_exercicios
 
 PASTA = Path(__file__).resolve().parent
 TITULO = "Calculadora de Métodos Numéricos"
+PRAZO_ABA = 95
+PRAZO_CONGELADA = 2 * 60 * 60
 
 
 class Abas:
@@ -25,7 +27,20 @@ class Abas:
         # Deixe conexões livres para a interface e os cálculos na mesma origem.
         self.canais = BoundedSemaphore(3)
         self.prazos = {}
-        self.aguardar_ate = monotonic() + 60
+        self.congeladas = set()
+        self.ultima_verificacao = monotonic()
+        self.aguardar_ate = self.ultima_verificacao + 60
+
+    def _agora(self):
+        # O laço do servidor verifica as abas a cada 0,5 s. Após uma pausa
+        # do processo inteiro, conserve o tempo que restava para a renovação.
+        agora = monotonic()
+        salto = agora - self.ultima_verificacao
+        self.ultima_verificacao = agora
+        if salto > 5:
+            for aba, fim in self.prazos.items():
+                self.prazos[aba] = max(fim + salto, agora + 15)
+        return agora
 
     def acompanhar(self, dados, conexao):
         resposta = self.atualizar(dados)
@@ -34,12 +49,19 @@ class Abas:
         try:
             # O POST já foi lido por completo. Se a conexão fechar, a aba sumiu
             # mesmo que o navegador tenha sido encerrado sem enviar pagehide.
-            try:
-                desconectada = bool(select.select([conexao], [], [], 55)[0])
-            except OSError:
-                desconectada = True
-            if desconectada:
-                self.atualizar({"aba": dados["aba"], "aberta": False})
+            while True:
+                try:
+                    desconectada = bool(select.select([conexao], [], [], 55)[0])
+                except OSError:
+                    desconectada = True
+                if desconectada:
+                    self.atualizar({"aba": dados["aba"], "aberta": False})
+                    break
+                # Enquanto o JavaScript estiver pausado, continue observando
+                # a conexão para detectar o fechamento sem esperar duas horas.
+                with self.lock:
+                    if dados["aba"] not in self.congeladas:
+                        break
             return {"automatico": True, "renovar": True}
         finally:
             self.canais.release()
@@ -48,22 +70,32 @@ class Abas:
         aba, aberta = dados.get("aba"), dados.get("aberta")
         if not isinstance(aba, str) or not re.fullmatch("[a-f0-9]{32}", aba) or type(aberta) is not bool:
             raise ValueError("Identificação de aba inválida.")
+        congelada = dados.get("congelada", False)
+        if type(congelada) is not bool or (congelada and not aberta):
+            raise ValueError("Estado de aba inválido.")
         with self.lock:
-            agora = monotonic()
+            agora = self._agora()
             if aberta:
+                if congelada and aba not in self.prazos:
+                    # Um aviso atrasado não deve reabrir uma aba já fechada.
+                    return {"automatico": True}
                 if aba not in self.prazos and len(self.prazos) >= 128:
                     raise ValueError("Feche algumas abas da calculadora.")
-                # Margem para temporizadores limitados em abas em segundo plano.
-                self.prazos[aba] = agora + 95
+                if congelada:
+                    self.congeladas.add(aba)
+                self.prazos[aba] = agora + (PRAZO_CONGELADA if aba in self.congeladas else PRAZO_ABA)
                 self.aguardar_ate = agora
-            elif self.prazos.pop(aba, None) is not None and not self.prazos:
-                self.aguardar_ate = agora + 6  # Tempo para recarregar a página.
+            else:
+                self.congeladas.discard(aba)
+                if self.prazos.pop(aba, None) is not None and not self.prazos:
+                    self.aguardar_ate = agora + 6  # Tempo para recarregar a página.
         return {"automatico": True}
 
     def ativas(self):
         with self.lock:
-            agora = monotonic()
+            agora = self._agora()
             self.prazos = {aba: fim for aba, fim in self.prazos.items() if fim > agora}
+            self.congeladas.intersection_update(self.prazos)
             return bool(self.prazos) or agora < self.aguardar_ate
 
 
