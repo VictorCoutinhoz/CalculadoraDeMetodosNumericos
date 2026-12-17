@@ -25,10 +25,12 @@ function readApiSession() {
 readApiSession();
 window.addEventListener("hashchange", readApiSession);
 
+let retryTracking;
 async function fetchApi(path, options) {
   if (!apiSession) throw new Error("Abra a calculadora pelo atalho ou use o endereço completo do terminal.");
+  const session = apiSession;
   const headers = new Headers(options?.headers);
-  headers.set("Authorization", `Bearer ${apiSession}`);
+  headers.set("Authorization", `Bearer ${session}`);
   const response = await fetch(path, {...options, headers, mode: "same-origin", redirect: "error"});
   const result = await response.json();
   if (!response.ok) {
@@ -36,6 +38,7 @@ async function fetchApi(path, options) {
     error.status = response.status;
     throw error;
   }
+  if (path !== "/api/aba" && session === apiSession) retryTracking?.();
   return result;
 }
 
@@ -55,34 +58,49 @@ function trackTab() {
   let timer;
   let falhas = 0;
   const notify = (aberta, congelada = false) => {
-    const acompanhar = aberta && !congelada;
+    // Na recuperação, confirme o registro antes de voltar à espera de 55 s.
+    const acompanhar = aberta && !congelada && falhas < 3;
     return fetchApi("/api/aba", {
-      method: "POST", keepalive: !acompanhar, signal: acompanhar ? signal : undefined,
+      method: "POST", keepalive: !aberta || congelada, signal: aberta && !congelada ? signal : undefined,
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({aba, aberta, acompanhar, congelada}),
     });
   };
   const limpar = () => {
     clearTimeout(timer);
+    retryTracking = null;
     controller.abort();
     stopTracking = null;
   };
   const refresh = async () => {
+    clearTimeout(timer);
+    retryTracking = null;
     let delay = 15000;
     try {
       const {automatico, renovar} = await notify(true);
       if (signal.aborted) return;
+      aviso.hidden = true;
       if (!automatico) return limpar();
+      if (renovar || falhas >= 3) delay = 0;
       falhas = 0;
-      if (renovar) delay = 0;
     } catch (error) {
       if (signal.aborted) return;
-      if (error.status === 401 || error.status === 403 || ++falhas >= 3) {
+      if (error.status === 401 || error.status === 403) {
         limpar();
         aviso.hidden = false;
         return;
       }
-      delay = 1000 * falhas;
+      falhas++;
+      if (falhas >= 3) {
+        aviso.hidden = false;
+        retryTracking = refresh;
+        // Tente novamente durante a validade da aba. Depois disso, uma
+        // requisição autenticada ainda pode reativá-la se outra aba ficou aberta.
+        if (falhas >= 6) return;
+        delay = 30000;
+      } else {
+        delay = 1000 * falhas;
+      }
     }
     if (!signal.aborted) timer = setTimeout(refresh, delay);
   };
@@ -92,6 +110,7 @@ function trackTab() {
   };
   document.addEventListener("freeze", () => {
     clearTimeout(timer);
+    retryTracking = null;
     notify(true, true).catch(() => {});
   }, {signal});
   document.addEventListener("resume", trackTab, {signal});
@@ -581,7 +600,7 @@ function showBisectionStep(index) {
   if (next) {
     outcome = "Intervalo mantido: [" + number(next[1]) + "; " + number(next[2]) + "].";
   } else if (lastResult.estado === "exata") {
-    outcome = "Raiz exata no ponto médio.";
+    outcome = "O resíduo foi zero na precisão do computador.";
   } else if (lastResult.estado === "convergiu") {
     outcome = "Tolerância atingida pela meia largura do intervalo.";
   }
@@ -607,10 +626,9 @@ function stopExplanation({detalhes, linhas, estado}) {
   const iteration = last?.[0];
   const newton = "derivada" in detalhes;
   if (estado === "exata") {
-    if (!last) return newton
-      ? "A aproximação inicial já era uma raiz, pois f(p₀) = 0."
-      : "Um dos extremos já era uma raiz, pois f(a) = 0 ou f(b) = 0.";
-    return `A iteração ${iteration} encontrou uma raiz exata, pois f(p${iteration}) = 0.`;
+    const ponto = last ? `na iteração ${iteration}`
+      : newton ? "na aproximação inicial" : "em um extremo do intervalo";
+    return `O resíduo calculado ${ponto} foi zero na precisão do computador.`;
   }
   if (estado === "iteracoes" && last) return `A iteração ${iteration} completou a quantidade solicitada.`;
   if (estado === "convergiu" && last) {
@@ -758,7 +776,7 @@ function render(result) {
   const status = result.estado === "iteracoes"
     ? "Iteração calculada"
     : result.estado === "exata"
-      ? "Raiz exata"
+      ? "Resíduo numérico zero"
       : result.estado === "convergiu"
         ? toleranceStatus
         : "Cálculo concluído";

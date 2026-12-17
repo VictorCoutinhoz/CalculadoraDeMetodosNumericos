@@ -21,7 +21,9 @@ Extraia o novo ZIP em outra pasta e execute **Abrir Calculadora.bat**. O atalho 
 
 Ao fechar a última aba, aguarde alguns segundos para o servidor encerrar. O tempo de suspensão do computador não conta para a renovação das abas. Se o navegador congelar uma guia, a calculadora mantém a sessão por até duas horas. Ao voltar à guia, ela retoma a comunicação.
 
-Se o navegador fechar sem avisar e a desconexão passar despercebida, o servidor aguarda até 95 segundos para abas comuns ou até duas horas para guias congeladas. Se aparecer um aviso de sessão interrompida, abra a calculadora pelo atalho. No modo de diagnóstico com `abrir_interface.bat`, encerre pelo terminal com **Ctrl+C**.
+Se o navegador fechar sem avisar e a desconexão passar despercebida, o servidor aguarda até 95 segundos para abas comuns ou até duas horas para guias congeladas. No modo de diagnóstico com `abrir_interface.bat`, encerre pelo terminal com **Ctrl+C**.
+
+Se aparecer **Conexão interrompida**, tente calcular de novo. Quando o servidor responder, o aviso desaparece e a aba volta a manter a sessão aberta. A calculadora também tenta se reconectar sozinha a cada 30 segundos, até três vezes. Se o aviso persistir, abra a calculadora pelo atalho.
 
 Para fazer uma cópia de segurança, feche a calculadora. Cole `%LOCALAPPDATA%\MetodosNumericos` na barra de endereços do Explorador de Arquivos e copie o arquivo `exercicios.sqlite3` para um local seguro.
 
@@ -34,6 +36,12 @@ Na **Calculadora**, digite uma função como `sqrt(x) - cos(x)` ou escolha o for
 Para sistemas, escreva uma função por linha e separe as condições iniciais com ponto e vírgula. Nas equações diferenciais, escolha um passo que divida o intervalo em partes iguais. O limite comum é de 5.000 passos. Sistemas grandes e expressões mais complexas têm limites de custo adicionais. Se a calculadora pedir um cálculo menor, divida o intervalo ou reduza o número de passos.
 
 Em Adams–Bashforth, os valores iniciais `w₁`, `w₂` e `w₃` podem vir do Runge–Kutta de quarta ordem, da solução exata `y(t)` ou de valores digitados. Os exercícios 1a, 1b e 1c das notas já abrem com **Solução exata** selecionada. Se mudar a equação, o início do intervalo ou o valor inicial, informe a nova solução ou escolha a inicialização por Runge-Kutta. Ao desfazer a mudança, a solução anterior volta se você ainda não digitou outra. Mudar apenas o fim do intervalo mantém a solução. A calculadora confere a condição inicial e avalia a expressão nos pontos da comparação. Cabe a quem fornece a fórmula verificar se ela satisfaz a equação diferencial.
+
+## Como interpretar uma raiz
+
+Um resíduo numérico zero indica que o computador obteve zero ao avaliar a função. Arredondamentos também podem produzir esse resultado. Na exportação, a calculadora só declara uma raiz exata quando consegue verificar a igualdade com o número impresso. Por exemplo, a representação decimal de um terço recebe o sinal ≈.
+
+Na bisseção, a calculadora confere os sinais de polinômios em uma segunda avaliação com até 80 algarismos decimais. Essa verificação aceita somas, subtrações, multiplicações e potências inteiras de 0 a 32. Se a expressão exigir outras operações ou a conferência perder precisão, vale a avaliação numérica habitual.
 
 ## Executar a partir do código-fonte
 
@@ -72,6 +80,8 @@ node --test tests/test_quadro_adams.cjs tests/test_latex_web.cjs tests/test_expo
 ```
 
 Os testes de exportação usam `py -3` no Windows e `python3` nos demais sistemas. Se necessário, defina `METODOS_TEST_PYTHON` com o caminho do executável do Python. Para inspecionar os documentos gerados, defina `LATEX_TEST_OUTPUT` com o caminho de uma pasta vazia antes de executar os testes. O arquivo `precisao.tex` contém a bisseção de `x^2-2` com tolerância de 10⁻⁶. Ao compilar, confira se as avaliações da iteração 19 e a tabela cabem nas margens do A4.
+
+Para verificar as margens automaticamente, defina também `LATEX_TEST_COMPILE=1` e repita os testes JavaScript. Esse teste opcional usa o Tectonic com os pacotes e fontes já presentes no cache. Ele compila sete documentos, incluindo uma raiz negativa, valores muito pequenos e um caso de cancelamento numérico.
 
 ### Gerar o ZIP portátil para distribuição
 

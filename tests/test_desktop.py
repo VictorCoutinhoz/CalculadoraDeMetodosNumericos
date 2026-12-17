@@ -264,7 +264,42 @@ class TestInterfaceDesktop(ServidorDeTeste):
             sleep(0.05)
         self.assertFalse(abas.prazos)
 
-    def test_falhas_de_conexao_encerram_tentativas_com_aviso(self):
+    def test_calculo_autenticado_recupera_aba_apos_tres_falhas(self):
+        from desktop import Abas
+        abas = self.servidor.abas = Abas()
+        primeira = self.pagina
+        primeira.goto(self.url)
+        expect(primeira.locator("#abrir-exemplo")).to_be_visible()
+        segunda = self.navegador.new_page(reduced_motion="reduce")
+        self.addCleanup(segunda.close)
+        segunda.route("**/api/aba", lambda rota: rota.abort("connectionrefused"), times=3)
+        segunda.goto(self.url)
+        aviso = segunda.locator("#aviso-sessao")
+        expect(aviso).to_be_visible(timeout=6000)
+        segunda.click("#abrir-exemplo")
+        expect(segunda.locator("#resultado")).to_be_visible()
+        expect(aviso).to_be_hidden(timeout=3000)
+        self.assertEqual(len(abas.prazos), 2)
+        primeira.close()
+        fim = monotonic() + 3
+        while len(abas.prazos) > 1 and monotonic() < fim:
+            sleep(0.05)
+        self.assertEqual(len(abas.prazos), 1)
+        with patch("desktop.monotonic", return_value=monotonic() + 7):
+            self.assertTrue(abas.ativas())
+
+    def test_reconecta_sem_interacao_apos_pausa_de_trinta_segundos(self):
+        pagina = self.pagina
+        pagina.clock.install()
+        pagina.route("**/api/aba", lambda rota: rota.abort("connectionrefused"), times=3)
+        pagina.goto(self.url)
+        aviso = pagina.locator("#aviso-sessao")
+        expect(aviso).to_be_visible(timeout=6000)
+        with pagina.expect_response("**/api/aba"):
+            pagina.clock.fast_forward(30000)
+        expect(aviso).to_be_hidden()
+
+    def test_falhas_de_conexao_interrompem_tentativas_rapidas_com_aviso(self):
         pagina = self.pagina
         pedidos = []
 
@@ -273,15 +308,33 @@ class TestInterfaceDesktop(ServidorDeTeste):
             rota.abort("connectionrefused")
 
         pagina.route("**/api/aba", recusar)
+        pagina.clock.install()
         pagina.goto(self.url)
         expect(pagina.locator("#aviso-sessao")).to_contain_text("atalho", timeout=6000)
         expect(pagina.locator("#aviso-sessao")).to_be_visible(timeout=6000)
         pagina.wait_for_timeout(1300)
         self.assertEqual(len(pedidos), 3)
+        for _ in range(3):
+            with pagina.expect_event("requestfailed", predicate=lambda r: r.url.endswith("/api/aba")):
+                pagina.clock.fast_forward(30000)
+            pagina.wait_for_timeout(100)
+        pagina.clock.fast_forward(60000)
+        self.assertEqual(len(pedidos), 6)
         pagina.unroute("**/api/aba")
         with pagina.expect_response("**/api/aba"):
-            pagina.goto(self.url)
+            pagina.click("#abrir-exemplo")
         expect(pagina.locator("#aviso-sessao")).not_to_be_visible()
+
+    def test_residuo_numerico_nao_afirma_raiz_exata(self):
+        pagina = self.pagina
+        pagina.goto(self.url)
+        for campo, valor in [("funcao", "x-1/3"), ("a", "0"), ("b", "2/3")]:
+            pagina.fill("#" + campo, valor)
+        pagina.click("#calcular")
+        pagina.click("#calculo-final")
+        expect(pagina.locator("#output-status")).to_have_text("Resíduo numérico zero")
+        expect(pagina.locator("#result-parada")).to_contain_text("precisão do computador")
+        self.assertNotIn("raiz exata", pagina.locator("#resultado").inner_text().lower())
 
     def test_sessao_invalida_para_de_renovar_e_aceita_nova_sessao(self):
         pagina = self.pagina
