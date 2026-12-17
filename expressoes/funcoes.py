@@ -2,7 +2,8 @@ import ast
 import math
 import operator
 import re
-from decimal import Decimal, DecimalException, Inexact, localcontext
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 
 
 TIPOS = (ast.BinOp, ast.UnaryOp, ast.Call, ast.Name, ast.Constant, ast.Load,
@@ -106,6 +107,16 @@ def analisar(expressao, variaveis=("x",)):
                 _limitar_inteiro(no.value)
             elif type(no.value) is not float or not math.isfinite(no.value):
                 raise ValueError("Use apenas números finitos.")
+            else:
+                # O AST já converteu o literal em float. Confira o texto original
+                # antes que a forma canônica apague um algarismo significativo.
+                try:
+                    original = Decimal(ast.get_source_segment(expressao, no))
+                except InvalidOperation:
+                    raise LimiteExpressao("O número excede a precisão disponível.") from None
+                if original != Decimal(str(no.value)):
+                    raise LimiteExpressao("Um decimal perde precisão ao ser lido. "
+                                          "Use menos algarismos ou escreva uma fração.")
         if isinstance(no, ast.Name):
             if no.id not in nomes_validos:
                 raise ValueError(f"Nome não permitido: {no.id}.")
@@ -142,24 +153,30 @@ def _compilar(no, indices):
     return lambda valores: _limitar_inteiro(operacao(esquerda(valores), direita(valores)))
 
 
-def _polinomio_decimal(no, x):
-    """Avalia a árvore já validada, sem arredondar os termos antes da subtração."""
+def _racional(no, x):
+    """Avalia a árvore validada sem arredondar produtos, divisões ou diferenças."""
     if isinstance(no, ast.Name):
         return x
     if isinstance(no, ast.Constant):
-        return Decimal(str(no.value))
+        return Fraction(str(no.value))
     if isinstance(no, ast.UnaryOp):
-        valor = _polinomio_decimal(no.operand, x)
+        valor = _racional(no.operand, x)
         return -valor if isinstance(no.op, ast.USub) else valor
-    a = _polinomio_decimal(no.left, x)
-    b = _polinomio_decimal(no.right, x)
-    return a ** b if isinstance(no.op, ast.Pow) else OPERACOES[type(no.op)](a, b)
+    a = _racional(no.left, x)
+    if isinstance(no.op, ast.Pow):
+        n = no.right.value
+        return Fraction(_potencia(a.numerator, n), _potencia(a.denominator, n))
+    b = _racional(no.right, x)
+    valor = OPERACOES[type(no.op)](a, b)
+    _limitar_inteiro(valor.numerator)
+    _limitar_inteiro(valor.denominator)
+    return valor
 
 
 def _permite_conferencia(raiz):
-    # A conferência só admite polinômios em x com potências inteiras pequenas.
+    # A conferência aceita operações racionais em x e potências inteiras pequenas.
     for no in ast.walk(raiz):
-        if isinstance(no, (ast.Call, ast.Div)) or (isinstance(no, ast.Name) and no.id != "x"):
+        if isinstance(no, ast.Call) or (isinstance(no, ast.Name) and no.id != "x"):
             return False
         if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Pow):
             if not (isinstance(no.right, ast.Constant) and type(no.right.value) is int
@@ -168,21 +185,29 @@ def _permite_conferencia(raiz):
     return True
 
 
-def _conferir_polinomio(raiz, x, resultado):
-    # Na bisseção um sinal incorreto descarta a metade que contém a raiz.
-    # Só substitua a avaliação usual se a conferência não arredondou.
-    with localcontext() as contexto:
-        contexto.prec = 80
-        contexto.traps[Inexact] = True
-        try:
-            exato = _polinomio_decimal(raiz, Decimal(str(x)))
-        except DecimalException:
-            return resultado
-    revisado = float(exato)
+def _converter_racional(exato):
+    try:
+        revisado = float(exato)
+    except OverflowError:
+        raise LimiteExpressao("O valor excede a precisão disponível.") from None
     if not math.isfinite(revisado) or (exato and revisado == 0):
-        raise LimiteExpressao("O valor do polinômio excede a precisão disponível.")
-    # Preserve os resultados anteriores quando coincidem na precisão exibida.
-    return resultado if math.isclose(resultado, revisado, rel_tol=1e-11) else revisado
+        raise LimiteExpressao("O valor excede a precisão disponível.")
+    return revisado
+
+
+def ler_ponto(expressao):
+    """Usa a mesma aritmética da função nos extremos e no chute inicial."""
+    raiz = analisar(expressao, ())
+    if not _permite_conferencia(raiz):
+        return ler_valor(expressao)
+    try:
+        exato = _racional(raiz, None)
+    except ZeroDivisionError:
+        raise ValueError("Não é possível dividir por zero.") from None
+    decimal = _converter_racional(exato)
+    # Conserve frações como 1/3 até testar a raiz. Decimais como 0,3 já
+    # podem seguir pelo caminho usual sem perder informação na reconversão.
+    return decimal if Fraction(str(decimal)) == exato else exato
 
 
 def ler_funcao(expressao, variaveis=("x",), *, conferir_sinal=False):
@@ -194,6 +219,9 @@ def ler_funcao(expressao, variaveis=("x",), *, conferir_sinal=False):
         if len(valores) != len(variaveis):
             raise ValueError(f"Informe valores para {', '.join(variaveis)}.")
         try:
+            ponto = valores[0] if conferir else None
+            if len(valores) == 1 and isinstance(valores[0], Fraction):
+                valores = (_converter_racional(valores[0]),)
             for valor in valores:
                 if type(valor) not in (int, float):
                     raise TypeError("Use argumentos numéricos.")
@@ -201,7 +229,13 @@ def ler_funcao(expressao, variaveis=("x",), *, conferir_sinal=False):
             resultado = avaliar(valores)
             if not isinstance(resultado, (int, float)) or not math.isfinite(resultado):
                 raise ValueError("A função deve produzir um número real finito.")
-            return _conferir_polinomio(raiz, valores[0], resultado) if conferir else resultado
+            if conferir:
+                x = ponto if isinstance(ponto, Fraction) else Fraction(str(ponto))
+                revisado = _converter_racional(_racional(raiz, x))
+                # Não troque os últimos dígitos se as duas avaliações concordam.
+                if not math.isclose(resultado, revisado, rel_tol=1e-11):
+                    return revisado
+            return resultado
         except LimiteExpressao:
             raise
         except (ArithmeticError, TypeError, ValueError) as erro:

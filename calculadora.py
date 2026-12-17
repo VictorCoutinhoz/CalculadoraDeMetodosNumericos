@@ -2,9 +2,10 @@
 import ast
 import math
 import re
+from fractions import Fraction
 
 from expressoes.derivada import calcular_derivada
-from expressoes.funcoes import analisar, ler_funcao
+from expressoes.funcoes import analisar, ler_funcao, ler_ponto
 from expressoes.latex import normalizar_formulario
 from expressoes.notacao import (derivada_mathml, solucao_mathml, valor_aproximado_mathml,
                                 valor_exato_mathml, valor_inicial_mathml)
@@ -57,6 +58,10 @@ def _compilar_valor(entrada):
 
 def valor(entrada):
     return _compilar_valor(entrada)()
+
+
+def _ponto(entrada):
+    return ler_ponto(normalizar(entrada, decimal_com_virgula=True))
 
 
 def inteiro(entrada, nome, limite=MAX_PASSOS):
@@ -340,7 +345,7 @@ def _processar(dados, *, validar_apenas):
     resposta = {"metodo": nome, "detalhes": detalhes, "linhas": historico}
 
     if chave in ("bissecao", "newton"):
-        funcao = ler_funcao(expressao, conferir_sinal=chave == "bissecao")
+        funcao = ler_funcao(expressao, conferir_sinal=True)
         criterio = dados.get("criterio", "tolerancia")
         if criterio not in ("tolerancia", "iteracoes"):
             raise ValueError("Selecione um critério de parada válido.")
@@ -351,7 +356,10 @@ def _processar(dados, *, validar_apenas):
         limite = inteiro(dados.get("iteracoes", "3") if fixas else dados.get("limite", "1000"),
                          "O número de iterações")
         if chave == "bissecao":
-            a, b = valor(dados.get("a", "")), valor(dados.get("b", ""))
+            a, b = _ponto(dados.get("a", "")), _ponto(dados.get("b", ""))
+            if isinstance(a, Fraction) or isinstance(b, Fraction):
+                # Evite misturar float e fração no cálculo dos pontos médios.
+                a, b = Fraction(str(a)), Fraction(str(b))
             if a >= b:
                 raise ValueError("O início do intervalo deve ser menor que o fim (a < b).")
             if validar_apenas:
@@ -360,11 +368,12 @@ def _processar(dados, *, validar_apenas):
             resultado = metodo(funcao, a, b, tolerancia, limite, historico,
                                iteracoes_fixas=fixas, quadro=etapas)
             resposta["colunas"] = ["i", "a", "b", "pᵢ", "f(pᵢ)", "(b − a)/2"]
-            resposta["linhas"] = [list(linha) + [meia_largura(linha[1], linha[2])] for linha in historico]
-            detalhes["intervalo"] = [a, b]
+            resposta["linhas"] = [[i, float(x), float(y), float(p), fp, float(meia_largura(x, y))]
+                                  for i, x, y, p, fp in historico]
+            detalhes["intervalo"] = [float(a), float(b)]
             _registrar_quadro(resposta, etapas, [expressao], ("x",))
         else:
-            p0 = valor(dados.get("p0", ""))
+            p0 = _ponto(dados.get("p0", ""))
             if validar_apenas:
                 return expressao
             derivada, texto = calcular_derivada(expressao)
@@ -373,13 +382,14 @@ def _processar(dados, *, validar_apenas):
                                iteracoes_fixas=fixas, quadro=etapas)
             _registrar_quadro(resposta, etapas, [expressao, texto], ("x",))
             resposta["colunas"] = ["i", "p anterior", "pᵢ", "f(pᵢ)", "|pᵢ − pᵢ₋₁|"]
-            resposta["linhas"] = [list(linha) + [abs(linha[2]-linha[1])] for linha in historico]
+            resposta["linhas"] = [[i, float(anterior), p, fp, abs(p-anterior)]
+                                  for i, anterior, p, fp in historico]
             detalhes["derivada"] = texto
         residuo = funcao(resultado)
         estado = "exata" if residuo == 0 else ("iteracoes" if fixas else "convergiu")
         detalhes.update(criterio=criterio, tolerancia=None if fixas else tolerancia,
                         iteracoes=len(historico), solicitadas=limite, residuo=residuo)
-        resposta.update(resultado=[resultado], rotulos=[f"p{len(historico)}" if historico else "Raiz"],
+        resposta.update(resultado=[float(resultado)], rotulos=[f"p{len(historico)}" if historico else "Raiz"],
                          estado=estado, expressao=expressao)
         return resposta
 
@@ -425,7 +435,8 @@ def _processar(dados, *, validar_apenas):
         resultado = [y]
         resposta["colunas"] = ["i", "t", "y ≈ w"]
     _registrar_quadro(resposta, etapas, expressoes, ("t", *variaveis))
-    rotulos = [f"{v}({b:g})" for v in variaveis]
+    instante = str(b).removesuffix(".0")
+    rotulos = [f"{v}({instante})" for v in variaveis]
     detalhes.update(passos=n, h=h, intervalo=[a, b])
     resposta.update(resultado=resultado, rotulos=rotulos, estado="concluido", expressao=expressao)
     if exatas:

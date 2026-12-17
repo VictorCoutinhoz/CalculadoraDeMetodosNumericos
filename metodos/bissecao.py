@@ -37,7 +37,7 @@ def bissecao(funcao, a, b, tolerancia=1e-6, max_iteracoes=1000, historico=None,
     if (fa > 0) == (fb > 0):
         # Mostro as contas de f(a) e f(b) para ficar claro por que esse intervalo não serve.
         raise ValueError(
-            f"f({a:g}) = {fa:g} e f({b:g}) = {fb:g} têm o mesmo sinal. "
+            f"f({float(a):g}) = {fa:g} e f({float(b):g}) = {fb:g} têm o mesmo sinal. "
             "Na bisseção, f(a) e f(b) precisam ter sinais distintos, um positivo e outro negativo, "
             "para garantir que a função passe por zero entre a e b."
         )

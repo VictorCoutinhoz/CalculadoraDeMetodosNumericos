@@ -97,7 +97,7 @@ def derivar(no):
 def calcular_derivada(expressao):
     derivada = derivar(analisar(expressao))
     try:
-        funcao = ler_funcao(derivada)
+        funcao = ler_funcao(derivada, conferir_sinal=True)
     except LimiteExpressao as erro:
         raise LimiteExpressao(ERRO_DERIVADA) from erro
     return funcao, derivada.replace("**", "^").replace("sin", "sen")

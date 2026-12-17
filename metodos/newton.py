@@ -41,7 +41,9 @@ def newton(funcao, derivada, p0, tolerancia=1e-6, max_iteracoes=1000, historico=
             historico.append((iteracao, p0, p, fp))
         if quadro is not None:
             quadro.append((fp0, dp0))
-        if fp == 0:
+        # A última iteração solicitada já foi calculada, mesmo se o valor
+        # arredondado se repetiu. Só o resíduo zero indica um zero numérico.
+        if fp == 0 or (iteracoes_fixas and iteracao == max_iteracoes):
             return p
         # Se p ficou igual a p0, o computador não consegue mais mudar o chute.
         if p == p0:
@@ -52,8 +54,5 @@ def newton(funcao, derivada, p0, tolerancia=1e-6, max_iteracoes=1000, historico=
             return p
         # O chute novo passa a ser o ponto de partida da próxima volta. (Passo 6)
         p0 = p
-    # Com iteracoes_fixas, max_iteracoes é a volta pedida, e devolvo o chute calculado nela.
-    if iteracoes_fixas:
-        return p
     # Se as voltas acabaram antes de atingir a tolerância, aviso que o método falhou. (Passo 7)
     raise ValueError(f"O método falhou após {max_iteracoes} iterações. N0 = {max_iteracoes}.")
