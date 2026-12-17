@@ -1,6 +1,6 @@
 "use strict";
 
-function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = false} = {}) {
+function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = false, raizExata = false} = {}) {
   const {linhas, metodo, quadro} = result;
 
   function substituir(expression, names, args) {
@@ -16,10 +16,11 @@ function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = fa
     const [root] = result.resultado;
     const point = format(root);
     const evaluated = substituir(f, ["x"], [root]);
+    const sinal = raizExata ? " = " : " ≈ ";
     return [
       "f(x) = " + f,
-      "f(" + point + ") = " + evaluated + (evaluated === "0" ? "" : " = 0"),
-      (metodo === "newton" ? "p0" : "Raiz") + " = " + point,
+      "f(" + point + ") = " + evaluated + (evaluated === "0" ? "" : sinal + "0"),
+      (metodo === "newton" ? "p0" : "Raiz") + sinal + point,
     ];
   }
 

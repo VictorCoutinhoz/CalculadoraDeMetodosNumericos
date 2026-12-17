@@ -52,6 +52,14 @@ function valorEmLatex(valor) {
   return numeroEmLatex(numeroParaExportar(valor));
 }
 
+function celulaEmLatex(valor) {
+  // Nas tabelas, evite colunas largas só por causa de zeros à esquerda.
+  const texto = valor !== 0 && Math.abs(valor) < 1e-3
+    ? Number(valor.toPrecision(7)).toExponential()
+    : numeroParaExportar(valor);
+  return "\\(" + numeroEmLatex(texto) + "\\)";
+}
+
 function intervaloEmLatex(a, b) {
   return "[" + valorEmLatex(a) + ";\\," + valorEmLatex(b) + "]";
 }
@@ -429,12 +437,13 @@ function iteracaoBissecaoLatex(resultado, indice) {
   // O LaTeX pode quebrar no espaço entre as avaliações, mantendo cada conta inteira.
   linhas.push("\\begingroup\\raggedright",
     avaliacoes.map(conta => "  \\mbox{\\(" + conta + "\\)}").join("\\qquad\n"),
-    "\\par\\endgroup");
+    "\\par");
   if (proxima) {
     const sinais = proxima[1] === a ? "sinais opostos" : "o mesmo sinal";
     linhas.push("\\(f(a)\\) e \\(f(" + ponto + ")\\) têm " + sinais +
-      ". O próximo intervalo é \\(" + intervaloEmLatex(proxima[1], proxima[2]) + "\\).");
+      ". O próximo intervalo é \\(" + intervaloEmLatex(proxima[1], proxima[2]) + "\\).\\par");
   }
+  linhas.push("\\endgroup");
   return linhas;
 }
 
@@ -555,13 +564,18 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
   if (versao) partes.push("\\textbf{Versão da calculadora} " + escaparTextoLatex(versao) + "\\par");
   partes.push("");
   const detalhes = resultado.detalhes ?? {};
+  const funcao = resultado.quadro?.expressoes?.[0];
+  const residuoExato = raiz && detalhes.residuo !== undefined &&
+    avaliacaoExataLatex(funcao, resultado.resultado[0], detalhes.residuo);
+  // Um zero em ponto flutuante não prova que o decimal impresso seja raiz.
+  const raizExata = resultado.estado === "exata" && detalhes.residuo === 0 && residuoExato;
 
   if (resolucao) {
     partes.push("% Desenvolvimento passo a passo", "\\Needspace{8\\baselineskip}", "\\section*{Resolução}", "");
     if (!resultado.quadro) partes.push("A resolução não está disponível para este cálculo.", "");
     const quadro = {...resultado, metodo: chave, h: detalhes.h ?? resultado.h};
     for (const indice of resultado.quadro ? passos : []) {
-      const rotulo = indice < 0 ? "Raiz imediata" : (raiz ? "Iteração " : "Passo ") + linhas[indice][0];
+      const rotulo = indice < 0 ? "Verificação inicial" : (raiz ? "Iteração " : "Passo ") + linhas[indice][0];
       for (let componente = 0; componente < componentes; componente++) {
         if (sistema) partes.push("\\begin{minipage}{\\linewidth}");
         else partes.push("\\Needspace{6\\baselineskip}");
@@ -570,7 +584,8 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
         if (chave === "bissecao" && indice >= 0) {
           partes.push(...iteracaoBissecaoLatex(quadro, indice), "");
         } else {
-          const linhasDoPasso = linhasDoQuadro(quadro, indice, componente, numeroParaExportar, {reutilizarEtapas: true});
+          const linhasDoPasso = linhasDoQuadro(quadro, indice, componente, numeroParaExportar,
+            {reutilizarEtapas: true, raizExata});
           const definicoes = chave === "newton" && indice >= 0 ? 2 : 1;
           partes.push(...contasEmLatex(linhasDoPasso.slice(definicoes)), "");
         }
@@ -584,10 +599,9 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
   const resultados = resultado.resultado.map((valor, i) => {
     const rotulo = resultado.rotulos?.[i] ?? (raiz ? "Raiz" : sistema ? "y" + (i + 1) : "y");
     if (chave === "bissecao" && linhas.length && mediaExataLatex(linhas.at(-1))) {
-      const raizExata = resultado.estado === "exata";
       return (raizExata ? "x = " : "x \\approx ") + expressaoEmLatex(rotulo) + " = " + valorEmLatex(valor);
     }
-    const igualdade = resultado.estado === "exata" ? " = " : "\\approx ";
+    const igualdade = raizExata ? " = " : "\\approx ";
     return expressaoEmLatex(rotulo) + igualdade + numeroEmLatex(numeroParaExportar(valor));
   });
   if (resultados.length === 1) partes.push("{\\large\\color{AzulCalculo}\\(" + resultados[0] + "\\)}");
@@ -596,8 +610,7 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
     const resumo = [];
     if (detalhes.iteracoes !== undefined) resumo.push(escaparTextoLatex(detalhes.iteracoes) + (detalhes.iteracoes === 1 ? " iteração" : " iterações"));
     if (detalhes.residuo !== undefined) {
-      const exato = avaliacaoExataLatex(resultado.quadro?.expressoes[0], resultado.resultado[0], detalhes.residuo);
-      resumo.push("Resíduo \\(f(p) " + (exato ? "= " : "\\approx ") + valorEmLatex(detalhes.residuo) + "\\)");
+      resumo.push("Resíduo \\(f(p) " + (residuoExato ? "= " : "\\approx ") + valorEmLatex(detalhes.residuo) + "\\)");
     }
     if (resumo.length) partes.push("\\quad " + resumo.join("\\quad "));
   }
@@ -608,17 +621,20 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
     partes.push("% Tabela de valores calculados", "\\Needspace{" + reserva + "\\baselineskip}", "\\section*{Tabela}", "");
     if (!linhas.length) partes.push("Nenhuma iteração foi necessária.", "");
     for (const grupo of linhas.length ? grupos : []) {
+      // No artigo de 12 pt, footnotesize mantém as seis colunas em 10 pt.
+      const larga = grupo.length === 6;
       const cabecalho = "  " + grupo.map((coluna) => coluna.cabecalho).join(" & ") + " \\\\";
       partes.push(
-        "\\begingroup", "\\small", "\\setlength{\\LTleft}{0pt}", "\\setlength{\\LTright}{0pt}",
-        "\\setlength{\\tabcolsep}{3pt}", "\\renewcommand{\\arraystretch}{1.17}",
+        "\\begingroup", larga ? "\\footnotesize" : "\\small",
+        "\\setlength{\\LTleft}{0pt}", "\\setlength{\\LTright}{0pt}",
+        "\\setlength{\\tabcolsep}{" + (larga ? 2 : 3) + "pt}", "\\renewcommand{\\arraystretch}{1.17}",
         "\\begin{longtable}{@{\\extracolsep{\\fill}}" + "r".repeat(grupo.length) + "@{}}",
         "  \\toprule", cabecalho, "  \\midrule", "  \\endfirsthead", "",
         "  \\toprule", cabecalho, "  \\midrule", "  \\endhead",
         "  \\bottomrule", "  \\endfoot", ""
       );
       for (const [indice, linha] of linhas.entries()) {
-        const celulas = grupo.map((coluna) => "\\(" + numeroEmLatex(numeroParaExportar(coluna.valor(linha, indice))) + "\\)");
+        const celulas = grupo.map((coluna) => celulaEmLatex(coluna.valor(linha, indice)));
         const unir = indice < linhas.length - 1 && (linhas.length <= 6 || indice === linhas.length - 2);
         partes.push("  " + celulas.join(" & ") + " \\\\" + (unir ? "*" : ""));
         if (++feitos % 32 === 0 && feitos < total) await pausarLote();

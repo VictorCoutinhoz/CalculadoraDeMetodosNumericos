@@ -11,6 +11,15 @@ const projeto = path.resolve(__dirname, "..");
 const windowsLauncher = process.platform === "win32" && !process.env.METODOS_TEST_PYTHON;
 const python = process.env.METODOS_TEST_PYTHON || (windowsLauncher ? "py" : "python3");
 const casos = {
+  cancelamento: {metodo: "bissecao", funcao: "x^3-3x^2+3x-1", a: "0", b: "2.000004", tolerancia: "10^-6"},
+  terco: {metodo: "bissecao", funcao: "x-1/3", a: "0", b: "2/3"},
+  tercoExtremo: {metodo: "bissecao", funcao: "x-1/3", a: "1/3", b: "1"},
+  tercoNewton: {metodo: "newton", funcao: "x-1/3", p0: "1/3"},
+  meioExato: {metodo: "bissecao", funcao: "x-1", a: "0", b: "2"},
+  negativo: {metodo: "bissecao", funcao: "x^2-2", a: "-2", b: "-1"},
+  radical: {metodo: "bissecao", funcao: "sqrt(x)-cos(x)", a: "0", b: "1"},
+  pequeno: {metodo: "bissecao", funcao: "x-0.00001", a: "0", b: "1"},
+  menor: {metodo: "bissecao", funcao: "x-0.000005", a: "0", b: "1"},
   precisao: {metodo: "bissecao", funcao: "x^2-2", a: "1", b: "2", criterio: "tolerancia", tolerancia: "10^-6"},
   produto: {metodo: "bissecao", funcao: "3*(x+1)*(x-1/2)*(x-1)", a: "-2", b: "1.5", criterio: "iteracoes", iteracoes: "3"},
   bissecao: {metodo: "bissecao", funcao: "sqrt(x)-cos(x)", a: "0", b: "1", criterio: "iteracoes", iteracoes: "3"},
@@ -119,6 +128,56 @@ test("a bisseção distingue a média exata, a avaliação arredondada e a estim
   assert.match(polinomio, /p_\{19\} &\\approx \\frac.*\\approx/);
   assert.ok((await exportar("extremo")).includes("Resíduo \\(f(p) = 0\\)"));
 });
+
+test("um zero em ponto flutuante não prova que o ponto médio é raiz", async () => {
+  const real = resultados.cancelamento;
+  guardar("cancelamento", await exportar("cancelamento"));
+  const anterior = {...real, estado: "exata", resultado: [1.000002], rotulos: ["p1"],
+    detalhes: {...real.detalhes, iteracoes: 1, residuo: 0},
+    linhas: [[1, 0, 2.000004, 1.000002, 0, 1.000002]]};
+  const documento = await exportar("cancelamento", {resultado: anterior});
+  assert.ok(documento.includes("x \\approx p_{1} = 1{,}000002"));
+  assert.ok(documento.includes("f(p) \\approx 0"));
+  assert.ok((await exportar("meioExato")).includes("x = p_{1} = 1"));
+});
+
+test("o decimal impresso de um terço é uma aproximação mesmo com resíduo numérico zero", async () => {
+  for (const caso of ["terco", "tercoExtremo", "tercoNewton"]) {
+    const documento = await exportar(caso);
+    guardar(caso, documento);
+    const resumo = documento.split("\\section*{Resultado}")[1].split("% Tabela")[0];
+    assert.match(resumo, /\\approx 0\{,\}33333333333/);
+    assert.doesNotMatch(documento, /(?:Raiz|p_\{\d+\}) &?= 0\{,\}33333333333|= 0(?:\\\)|$)/m);
+  }
+});
+
+test("a tabela de bisseção conserva todas as linhas com números negativos e muito pequenos", async () => {
+  for (const caso of ["negativo", "radical", "pequeno", "menor"]) {
+    const documento = await exportar(caso);
+    guardar(caso, documento);
+    const tabela = documento.split("\\section*{Tabela}")[1];
+    assert.equal([...tabela.matchAll(/^\s*\\\(\d+\\\) &/gm)].length, resultados[caso].linhas.length);
+    assert.ok(tabela.includes("\\endhead"));
+    assert.match(tabela, /3\{,\}814697\\cdot 10\^\{-6\}/);
+    assert.doesNotMatch(tabela, /0\{,\}000003814697/);
+  }
+});
+
+if (process.env.LATEX_TEST_COMPILE === "1") {
+  test("os casos personalizados cabem no A4 ao compilar com Tectonic", async () => {
+    const pasta = process.env.LATEX_TEST_OUTPUT;
+    assert.ok(pasta, "Defina LATEX_TEST_OUTPUT para guardar os arquivos compilados.");
+    for (const caso of ["precisao", "negativo", "radical", "pequeno", "menor", "cancelamento", "terco"]) {
+      guardar(caso, await exportar(caso));
+      const compilacao = spawnSync("tectonic", ["--only-cached", "--keep-logs", caso + ".tex"],
+        {cwd: pasta, encoding: "utf8", timeout: 30000});
+      assert.equal(compilacao.status, 0, compilacao.error?.message ?? compilacao.stderr);
+      const log = fs.readFileSync(path.join(pasta, caso + ".log"), "utf8");
+      const excesso = log.split("\n").filter(linha => /Overfull|Missing character/.test(linha));
+      assert.deepEqual(excesso, [], caso + " ultrapassou a margem ou perdeu caracteres");
+    }
+  });
+}
 
 test("a bisseção por tolerância permite quebrar a linha entre as duas avaliações", async () => {
   const documento = await exportar("precisao");
