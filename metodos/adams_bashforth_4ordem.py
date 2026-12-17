@@ -3,7 +3,7 @@ from math import isfinite
 from .runge_kutta_4ordem import runge_kutta_4ordem
 
 
-def adams_bashforth_4ordem(funcao, a, b, alfa, n, historico=None, iniciais=None, *, quadro=None):
+def adams_bashforth_4ordem(funcao, a, b, alfa, n, historico=None, iniciais=None, *, quadro=None, passo=None):
     # Uso as quatro últimas inclinações para calcular o próximo valor de y.
     # alfa é o valor de y no começo do intervalo, o w0. Em iniciais posso receber w1, w2 e w3.
     # Nas conferências abaixo, valor passa por cada número que recebi.
@@ -18,7 +18,7 @@ def adams_bashforth_4ordem(funcao, a, b, alfa, n, historico=None, iniciais=None,
 
     # a é o início do intervalo e b é o fim. Divido essa distância por n, o número de passos,
     # para encontrar h, a distância entre um ponto e o seguinte.
-    h = (b - a) / n
+    h = (b - a) / n if passo is None else passo
     if not isfinite(h) or h <= 0:
         raise ValueError("Não foi possível calcular um passo finito e positivo.")
 
@@ -36,7 +36,7 @@ def adams_bashforth_4ordem(funcao, a, b, alfa, n, historico=None, iniciais=None,
         # Se o exercício não deu w1, w2 e w3, uso três passos de RK4 para encontrá-los.
         # O RK4 coloca os pontos em inicio e as contas k1 a k4 de cada passo em quadro.
         if iniciais is None:
-            runge_kutta_4ordem(funcao, a, a + 3*h, alfa, 3, inicio, quadro=quadro)
+            runge_kutta_4ordem(funcao, a, a + 3*h, alfa, 3, inicio, quadro=quadro, passo=passo)
         else:
             # Se já tenho os valores, só junto cada um ao tempo a que ele pertence.
             # enumerate numera a lista: w0 fica com i = 0, w1 com i = 1, e assim por diante.

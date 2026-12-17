@@ -6,6 +6,34 @@ from expressoes.funcoes import analisar, ler_funcao, ler_valor
 
 
 class LimitesDeCalculoTest(unittest.TestCase):
+    def test_fracao_nao_promete_precisao_perdida_na_saida(self):
+        for f, a, b in [("x^2-2", "1", "5/3"), ("x-1-1/10^16", "1+1/10^16", "2")]:
+            with self.subTest(f=f), self.assertRaisesRegex(ValueError, "precisão"):
+                calcular(dict(metodo="bissecao", funcao=f, a=a, b=b, tolerancia="1e-21"))
+
+    def test_newton_correcao_menor_que_um_ulp(self):
+        for p in ("1.5", "1.414213562373095"):
+            r = calcular(dict(metodo="newton", funcao="x^2-2", p0=p, tolerancia="1e-12"))
+            self.assertEqual(r["estado"], "convergiu")
+            self.assertLess(abs(r["detalhes"]["residuo"]), 1e-14)
+        with self.assertRaisesRegex(ValueError, "precisão"):
+            calcular(dict(metodo="newton", funcao="x^2-2", p0="1.5", tolerancia="1e-22"))
+
+    def test_sinal_com_expoente_decimal_e_termos_nulos(self):
+        for f in ("x^3.0-3*x^2+3*x-1", "x^3-3*x^2+3*x-1+sin(0)",
+                  "x^3-3*x^2+3*x-1+10^-8-10^-8"):
+            with self.subTest(f=f):
+                r = calcular(dict(metodo="bissecao", funcao=f, a="0", b="2.000004"))
+                self.assertLess(abs(r["resultado"][0]-1), 1e-6)
+
+    def test_passo_decimal_curto_em_intervalo_deslocado(self):
+        dados = dict(metodo="euler", funcao="1", a="1", b="1.000000000001", alfa="0", h="1e-12")
+        r = calcular(dados)
+        self.assertEqual(r["resultado"], [1e-12])
+        self.assertEqual(r["detalhes"]["h"], 1e-12)
+        with self.assertRaisesRegex(ValueError, "dividir"):
+            calcular(dict(dados, h="3e-13"))
+
     def test_bissecao_mantem_raiz_apos_cancelamento_e_divisao(self):
         for funcao in ("x^5-5*x^4+10*x^3-10*x^2+5*x-1", "(x-1)^5",
                        "(x^3-3*x^2+3*x-1)/2", "(x^3-3*x^2+3*x-1)/3"):

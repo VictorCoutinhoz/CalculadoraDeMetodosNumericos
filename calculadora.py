@@ -99,13 +99,18 @@ def _orcamento_restante(custo):
 def _passos_edo(a, b, h):
     if a >= b or h <= 0:
         raise ValueError("Use a < b e um passo h positivo.")
-    quantidade = (b-a)/h
-    n = round(quantidade) if math.isfinite(quantidade) else 0
+    # Subtraia os decimais antes de convertê-los em um passo binário.
+    largura = Fraction(str(b)) - Fraction(str(a))
+    quantidade = largura / Fraction(str(h))
+    n = round(quantidade)
     if not 1 <= n <= MAX_PASSOS:
         raise ValueError(f"Escolha h para obter entre 1 e {MAX_PASSOS} passos.")
-    if not math.isclose(quantidade, n, rel_tol=0, abs_tol=1e-9):
+    if abs(quantidade - n) > Fraction(1, 10**9):
         raise ValueError("O passo h deve dividir o intervalo em partes iguais.")
-    return n
+    passo = float(largura / n)
+    if a + passo <= a or b - passo >= b:
+        raise ValueError("O passo é pequeno demais para a precisão disponível.")
+    return n, passo
 
 
 def derivar(dados):
@@ -160,16 +165,15 @@ def _prever_inicio_adams(dados, inicio, exata):
         return []
     if "b" in valores:
         b = valores["b"]
-        n = _passos_edo(a, b, h)
+        n, h = _passos_edo(a, b, h)
         if n < 4:
             return []
-        h = (b-a)/n
     if inicio == "exata":
         return [valor_exato_mathml(i, f"{t:.10g}", f"{y:.10g}")
                 for i, (t, y) in enumerate(_amostras_exatas_adams(funcao, a, h), start=1)
                 if y is not None]
     historico = []
-    runge_kutta_4ordem(funcao, a, a + 3*h, valores["alfa"], 3, historico)
+    runge_kutta_4ordem(funcao, a, a + 3*h, valores["alfa"], 3, historico, passo=h)
     return [valor_aproximado_mathml(i, f"{w:.10g}") for i, _, w in historico[1:]]
 
 
@@ -386,6 +390,15 @@ def _processar(dados, *, validar_apenas):
                                   for i, anterior, p, fp in historico]
             detalhes["derivada"] = texto
         residuo = funcao(resultado)
+        if isinstance(resultado, Fraction) and not fixas:
+            # A resposta JSON precisa respeitar o mesmo limite que o ponto interno.
+            publicado = float(resultado)
+            perda = max(abs(resultado - Fraction.from_float(publicado)),
+                        abs(resultado - Fraction(str(publicado))))
+            if chave == "bissecao" and residuo != 0:
+                perda += meia_largura(*historico[-1][1:3])
+            if perda > Fraction(str(tolerancia)):
+                raise ValueError("A tolerância excede a precisão disponível para exibir a raiz.")
         estado = "exata" if residuo == 0 else ("iteracoes" if fixas else "convergiu")
         detalhes.update(criterio=criterio, tolerancia=None if fixas else tolerancia,
                         iteracoes=len(historico), solicitadas=limite, residuo=residuo)
@@ -394,8 +407,7 @@ def _processar(dados, *, validar_apenas):
         return resposta
 
     a, b = valor(dados.get("a", "")), valor(dados.get("b", ""))
-    n = _passos_edo(a, b, valor(dados.get("h", "")))
-    h = (b-a)/n
+    n, h = _passos_edo(a, b, valor(dados.get("h", "")))
     if chave == "sistemas":
         expressoes, variaveis = _expressoes_do_sistema(expressao)
     else:
@@ -424,14 +436,14 @@ def _processar(dados, *, validar_apenas):
         return expressao
 
     if chave == "sistemas":
-        resultado = metodo(funcoes, a, b, alfa, n, historico, quadro=etapas)
+        resultado = metodo(funcoes, a, b, alfa, n, historico, quadro=etapas, passo=h)
         resposta["colunas"] = ["i", "t", *variaveis]
     else:
         if chave == "adams":
-            y = metodo(funcoes[0], a, b, alfa[0], n, historico, iniciais, quadro=etapas)
+            y = metodo(funcoes[0], a, b, alfa[0], n, historico, iniciais, quadro=etapas, passo=h)
             resposta["inicio"] = detalhes["inicio"] = inicio
         else:
-            y = metodo(funcoes[0], a, b, alfa[0], n, historico, quadro=etapas)
+            y = metodo(funcoes[0], a, b, alfa[0], n, historico, quadro=etapas, passo=h)
         resultado = [y]
         resposta["colunas"] = ["i", "t", "y ≈ w"]
     _registrar_quadro(resposta, etapas, expressoes, ("t", *variaveis))

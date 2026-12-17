@@ -29,7 +29,8 @@ def newton(funcao, derivada, p0, tolerancia=1e-6, max_iteracoes=1000, historico=
             raise ValueError(f"Derivada nula na iteração {iteracao}. Escolha outra aproximação inicial.")
         # p é o próximo chute. (Passo 3)
         # Ele fica onde a reta que toca a curva em p0, com inclinação dp0, corta o eixo x.
-        p = p0 - fp0 / dp0
+        correcao = fp0 / dp0
+        p = p0 - correcao
         if not isfinite(p):
             raise ValueError("Newton produziu uma aproximação não finita.")
         # fp é f(p). Uso esse valor para ver se o novo chute já é uma raiz.
@@ -47,6 +48,9 @@ def newton(funcao, derivada, p0, tolerancia=1e-6, max_iteracoes=1000, historico=
             return p
         # Se p ficou igual a p0, o computador não consegue mais mudar o chute.
         if p == p0:
+            # O arredondamento pode ocultar uma correção já dentro da tolerância.
+            if not iteracoes_fixas and abs(correcao) < tolerancia:
+                return p
             raise ValueError("Newton não avançou: limite da precisão disponível.")
         # tolerancia é o limite para a diferença entre dois chutes seguidos. (Passo 4)
         # Se a questão pede uma volta específica, ativo iteracoes_fixas e sigo até ela ou até achar uma raiz exata.

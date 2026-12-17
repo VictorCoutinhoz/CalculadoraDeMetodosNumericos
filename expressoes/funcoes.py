@@ -153,18 +153,37 @@ def _compilar(no, indices):
     return lambda valores: _limitar_inteiro(operacao(esquerda(valores), direita(valores)))
 
 
+def _expoente_inteiro(no):
+    sinal = 1
+    if isinstance(no, ast.UnaryOp):
+        sinal = -1 if isinstance(no.op, ast.USub) else 1
+        no = no.operand
+    if isinstance(no, ast.Constant) and abs(no.value) <= 32 and int(no.value) == no.value:
+        return sinal * int(no.value)
+    return None
+
+
+# Apenas identidades conhecidas, sem converter uma aproximação de seno em fração.
+_IDENTIDADES = {("sin", 0): 0, ("tan", 0): 0, ("cos", 0): 1, ("exp", 0): 1,
+                ("sqrt", 0): 0, ("sqrt", 1): 1, ("log", 1): 0}
+
+
 def _racional(no, x):
     """Avalia a árvore validada sem arredondar produtos, divisões ou diferenças."""
     if isinstance(no, ast.Name):
         return x
     if isinstance(no, ast.Constant):
         return Fraction(str(no.value))
+    if isinstance(no, ast.Call):
+        return Fraction(_IDENTIDADES[no.func.id, no.args[0].value])
     if isinstance(no, ast.UnaryOp):
         valor = _racional(no.operand, x)
         return -valor if isinstance(no.op, ast.USub) else valor
     a = _racional(no.left, x)
     if isinstance(no.op, ast.Pow):
-        n = no.right.value
+        n = _expoente_inteiro(no.right)
+        if n < 0:
+            a, n = 1 / a, -n
         return Fraction(_potencia(a.numerator, n), _potencia(a.denominator, n))
     b = _racional(no.right, x)
     valor = OPERACOES[type(no.op)](a, b)
@@ -176,11 +195,14 @@ def _racional(no, x):
 def _permite_conferencia(raiz):
     # A conferência aceita operações racionais em x e potências inteiras pequenas.
     for no in ast.walk(raiz):
-        if isinstance(no, ast.Call) or (isinstance(no, ast.Name) and no.id != "x"):
+        if isinstance(no, ast.Call):
+            arg = no.args[0]
+            if not isinstance(arg, ast.Constant) or (no.func.id, arg.value) not in _IDENTIDADES:
+                return False
+        if isinstance(no, ast.Name) and no.id in CONSTANTES:
             return False
         if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Pow):
-            if not (isinstance(no.right, ast.Constant) and type(no.right.value) is int
-                    and 0 <= no.right.value <= 32):
+            if _expoente_inteiro(no.right) is None:
                 return False
     return True
 
