@@ -52,12 +52,31 @@ function valorEmLatex(valor) {
   return numeroEmLatex(numeroParaExportar(valor));
 }
 
-function celulaEmLatex(valor) {
+function numeroDaTabela(valor, precisao = 0) {
   // Nas tabelas, evite colunas largas só por causa de zeros à esquerda.
-  const texto = valor !== 0 && Math.abs(valor) < 1e-3
-    ? Number(valor.toPrecision(7)).toExponential()
-    : numeroParaExportar(valor);
-  return "\\(" + numeroEmLatex(texto) + "\\)";
+  if (valor !== 0 && (Math.abs(valor) < 1e-3 || Math.abs(valor) >= 1e10)) {
+    return Number(valor.toPrecision(precisao || 7)).toExponential();
+  }
+  return precisao ? String(Number(valor.toPrecision(precisao))) : numeroParaExportar(valor);
+}
+
+function precisaoBissecao(linhas) {
+  // Limite o erro de impressão de cada ponto a 1% da meia largura da vez.
+  // Os mesmos dígitos valem para o ponto que vira extremo na linha seguinte.
+  let precisao = 0;
+  for (const [, a, b, p, , meiaLargura] of linhas) {
+    if (!(meiaLargura > 0)) continue;
+    for (const valor of [a, b, p]) {
+      while (precisao < 17 && Math.abs(Number(numeroDaTabela(valor, precisao)) - valor) > meiaLargura / 100) {
+        precisao = precisao ? precisao + 1 : 11;
+      }
+    }
+  }
+  return precisao;
+}
+
+function celulaEmLatex(valor, precisao) {
+  return "\\(" + numeroEmLatex(numeroDaTabela(valor, precisao)) + "\\)";
 }
 
 function intervaloEmLatex(a, b) {
@@ -452,12 +471,17 @@ const colunasExportacaoLatex = {
   "|pᵢ − pᵢ₋₁|": "\\lvert p_i-p_{i-1}\\rvert", "y ≈ w": "y\\approx w",
 };
 
-function gruposDaTabelaEmLatex(resultado, raiz) {
+function gruposDaTabelaEmLatex(resultado, raiz, precisao) {
   const colunas = resultado.colunas.map((coluna, indice) => ({
     cabecalho: coluna === "i" ? "\\textbf{" + (raiz ? "Iteração" : "Passo") + "}"
       : "\\(" + (colunasExportacaoLatex[coluna] ?? expressaoEmLatex(coluna)) + "\\)",
     valor: (linha) => linha[indice],
+    precisao: indice >= 1 && indice <= 3 ? precisao : 0,
   }));
+  if (precisao) {
+    // Separe os intervalos e os resíduos sem perder a iteração de referência.
+    return [colunas.slice(0, 4), [colunas[0], ...colunas.slice(3)]];
+  }
   const fixas = colunas.slice(0, 2);
   const exatos = resultado.valores_exatos;
   if (exatos) return colunas.slice(2).map((coluna, i) => [
@@ -486,7 +510,8 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
   const atual = Number.isInteger(passo) && indices.includes(passo) ? passo : indices.at(-1);
   const passos = !resolucao ? [] : escopo === "atual" ? [atual] : indices;
   const componentes = sistema ? resultado.quadro?.expressoes.length ?? colunas.length - 2 : 1;
-  const grupos = tabela ? gruposDaTabelaEmLatex(resultado, raiz) : [];
+  const precisao = chave === "bissecao" ? precisaoBissecao(linhas) : 0;
+  const grupos = tabela ? gruposDaTabelaEmLatex(resultado, raiz, precisao) : [];
   const total = linhas.length * grupos.length + passos.length * componentes;
   let feitos = 0;
   let ultimoProgresso = 0;
@@ -622,7 +647,7 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
     if (!linhas.length) partes.push("Nenhuma iteração foi necessária.", "");
     for (const grupo of linhas.length ? grupos : []) {
       // No artigo de 12 pt, footnotesize mantém as seis colunas em 10 pt.
-      const larga = grupo.length === 6;
+      const larga = grupo.length === 6 || precisao > 0;
       const cabecalho = "  " + grupo.map((coluna) => coluna.cabecalho).join(" & ") + " \\\\";
       partes.push(
         "\\begingroup", larga ? "\\footnotesize" : "\\small",
@@ -634,7 +659,7 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
         "  \\bottomrule", "  \\endfoot", ""
       );
       for (const [indice, linha] of linhas.entries()) {
-        const celulas = grupo.map((coluna) => celulaEmLatex(coluna.valor(linha, indice)));
+        const celulas = grupo.map((coluna) => celulaEmLatex(coluna.valor(linha, indice), coluna.precisao));
         const unir = indice < linhas.length - 1 && (linhas.length <= 6 || indice === linhas.length - 2);
         partes.push("  " + celulas.join(" & ") + " \\\\" + (unir ? "*" : ""));
         if (++feitos % 32 === 0 && feitos < total) await pausarLote();

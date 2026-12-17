@@ -11,6 +11,12 @@ const projeto = path.resolve(__dirname, "..");
 const windowsLauncher = process.platform === "win32" && !process.env.METODOS_TEST_PYTHON;
 const python = process.env.METODOS_TEST_PYTHON || (windowsLauncher ? "py" : "python3");
 const casos = {
+  estreito: {metodo: "bissecao", funcao: "x-0.000123456789",
+    a: "0.00012345678", b: "0.0001234568", tolerancia: "1e-12"},
+  derivadaLonga: {metodo: "newton", funcao: "x^3-cos(x)+x*sin(x)",
+    p0: "1.3", criterio: "iteracoes", iteracoes: "4"},
+  tempoFinal: {metodo: "euler", funcao: "1000000", a: "1", b: "1.000001",
+    h: "0.000001", alfa: "0", exata: "1000000*(t-1)", comparar: true},
   cancelamento: {metodo: "bissecao", funcao: "x^3-3x^2+3x-1", a: "0", b: "2.000004", tolerancia: "10^-6"},
   terco: {metodo: "bissecao", funcao: "x-1/3", a: "0", b: "2/3"},
   tercoExtremo: {metodo: "bissecao", funcao: "x-1/3", a: "1/3", b: "1"},
@@ -163,11 +169,41 @@ test("a tabela de bisseção conserva todas as linhas com números negativos e m
   }
 });
 
+test("a tabela distingue os extremos e o ponto médio em intervalos estreitos", async () => {
+  const tabela = (await exportar("estreito")).split("\\section*{Tabela}")[1];
+  const linhas = tabela.split("\\end{longtable}")[0].split("\n").filter(l => /^\s*\\\(\d+\\\) &/.test(l));
+  assert.equal(linhas.length, 5);
+  const ler = celula => Number(celula.split("\\)")[0].replace("\\(", "").replace("{,}", ".")
+    .replace(/\\cdot 10\^\{(-?\d+)\}/, "e$1"));
+  const pontos = linhas.map((linha, i) => {
+    const [a, b, p] = linha.split(" & ").slice(1, 4).map(ler);
+    assert.ok(a < p && p < b, linha);
+    const meiaLargura = resultados.estreito.linhas[i][5];
+    assert.ok(Math.abs((b - a) / 2 - meiaLargura) < meiaLargura / 100);
+    assert.ok(Math.abs(p - resultados.estreito.linhas[i][3]) < meiaLargura / 100);
+    return p;
+  });
+  assert.equal(new Set(pontos).size, 5);
+});
+
+test("Newton mantém a derivada nos dados e evita repetir substituições extensas", async () => {
+  const [dados, passos] = (await exportar("derivadaLonga")).split("\\section*{Resolução}");
+  assert.match(dados, /Derivada.*\\cos/);
+  assert.equal((passos.match(/f\^\{\\prime\}/g) ?? []).length, 4);
+  assert.match(passos, /f\^\{\\prime\}.*&\\approx/);
+});
+
+test("o resultado de Euler identifica o instante final da tabela", async () => {
+  const resultado = (await exportar("tempoFinal")).split("\\section*{Resultado}")[1].split("% Tabela")[0];
+  assert.match(resultado, /y.*1\{,\}000001.*\\approx/);
+});
+
 if (process.env.LATEX_TEST_COMPILE === "1") {
   test("os casos personalizados cabem no A4 ao compilar com Tectonic", async () => {
     const pasta = process.env.LATEX_TEST_OUTPUT;
     assert.ok(pasta, "Defina LATEX_TEST_OUTPUT para guardar os arquivos compilados.");
-    for (const caso of ["precisao", "negativo", "radical", "pequeno", "menor", "cancelamento", "terco"]) {
+    for (const caso of ["precisao", "negativo", "radical", "pequeno", "menor", "cancelamento", "terco",
+                        "derivadaLonga", "estreito", "tempoFinal"]) {
       guardar(caso, await exportar(caso));
       const compilacao = spawnSync("tectonic", ["--only-cached", "--keep-logs", caso + ".tex"],
         {cwd: pasta, encoding: "utf8", timeout: 30000});

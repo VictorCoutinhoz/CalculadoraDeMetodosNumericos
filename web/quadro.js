@@ -50,11 +50,18 @@ function linhasDoQuadro(result, index, component, format, {reutilizarEtapas = fa
     const [f, derivative] = quadro.expressoes;
     const [p0, p] = values.map(format);
     const [fp, dp] = quadro.etapas[index].map(format);
+    function avaliar(nome, expressao, valor) {
+      const inicio = nome + "(" + p0 + ")";
+      const conta = substituir(expressao, ["x"], [values[0]]);
+      // Na folha A4 a definição completa já aparece nos dados do cálculo.
+      const extensa = reutilizarEtapas && inicio.length + conta.length > 51;
+      return inicio + (extensa ? "" : " = " + conta) + " ≈ " + valor;
+    }
     return [
       "f(x) = " + f,
       "f′(x) = " + derivative,
-      "f(" + p0 + ") = " + substituir(f, ["x"], [values[0]]) + " ≈ " + fp,
-      "f′(" + p0 + ") = " + substituir(derivative, ["x"], [values[0]]) + " ≈ " + dp,
+      avaliar("f", f, fp),
+      avaliar("f′", derivative, dp),
       "p" + step + " = " + p0 + " − (" + fp + ") / (" + dp + ")",
       "p" + step + " ≈ " + p,
     ];
