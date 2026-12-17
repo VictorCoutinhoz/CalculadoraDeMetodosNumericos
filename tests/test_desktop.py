@@ -307,6 +307,30 @@ class TestInterfaceDesktop(ServidorDeTeste):
         self.addCleanup(parar.set)
         return thread
 
+    def test_recarga_com_tres_falhas_lentas_preserva_ultima_aba(self):
+        thread = self._usar_encerramento_automatico()
+        pagina = self.pagina
+        pagina.goto(self.url)
+        expect(pagina.locator("#abrir-exemplo")).to_be_visible()
+        falhas = []
+
+        def atrasar(rota):
+            if rota.request.post_data_json["aberta"] and len(falhas) < 3:
+                falhas.append(monotonic())
+                sleep(0.65)
+                rota.abort("connectionrefused")
+            else:
+                rota.continue_()
+
+        pagina.route("**/api/aba", atrasar)
+        pagina.reload()
+        pagina.wait_for_timeout(7500)
+        self.assertEqual(len(falhas), 3)
+        self.assertTrue(thread.is_alive())
+        expect(pagina.locator("#aviso-sessao")).to_be_hidden()
+        pagina.click("#abrir-exemplo")
+        expect(pagina.locator("#resultado")).to_be_visible()
+
     def test_ultima_aba_recupera_registro_antes_do_encerramento(self):
         thread = self._usar_encerramento_automatico()
         primeira = self.pagina

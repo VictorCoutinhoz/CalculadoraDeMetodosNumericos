@@ -59,10 +59,14 @@ function trackTab() {
   let falhas = 0;
   let geracao = 0;
   let retomando = false;
+  let registrar = true;
   let espera;
   const notify = (aberta, congelada = false, acompanhar = false) => {
+    // Só a confirmação curta tem prazo de 1,2 s. A espera normal dura até 55 s.
+    const ativo = aberta && !congelada;
+    const limite = ativo && !acompanhar ? AbortSignal.any([signal, AbortSignal.timeout(1200)]) : signal;
     return fetchApi("/api/aba", {
-      method: "POST", keepalive: !aberta || congelada, signal: aberta && !congelada ? signal : undefined,
+      method: "POST", keepalive: !ativo, signal: ativo ? limite : undefined,
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({aba, aberta, acompanhar, congelada, retomada: aberta && retomando}),
     });
@@ -78,7 +82,7 @@ function trackTab() {
     retryTracking = null;
     const atual = geracao;
     // Na retomada, confirme o mesmo registro sem derrubar a espera de 55 s.
-    const acompanhar = !retomando && falhas < 3;
+    const acompanhar = !registrar && !retomando && falhas === 0;
     if (acompanhar && !espera) espera = notify(true, false, true);
     const pedido = acompanhar ? espera : notify(true);
     let delay = 15000;
@@ -88,6 +92,7 @@ function trackTab() {
       aviso.hidden = true;
       if (!automatico) return limpar();
       if (renovar || !acompanhar) delay = 0;
+      registrar = false;
       retomando = false;
       falhas = 0;
     } catch (error) {
@@ -104,9 +109,10 @@ function trackTab() {
         // A última aba tem seis segundos para se registrar. Tente uma vez
         // dentro desse prazo antes de espaçar as tentativas restantes.
         if (falhas >= 6) return;
-        delay = falhas === 3 ? 2000 : 30000;
+        delay = falhas === 3 ? 1200 : 30000;
       } else {
-        delay = 1000 * falhas;
+        // Três timeouts e as três pausas somam no máximo 5,4 s.
+        delay = 200 * falhas;
       }
     } finally {
       if (espera === pedido) espera = null;
