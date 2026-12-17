@@ -23,7 +23,7 @@ Ao fechar a última aba, aguarde alguns segundos para o servidor encerrar. O tem
 
 Se o navegador fechar sem avisar e a desconexão passar despercebida, o servidor aguarda até 95 segundos para abas comuns ou até duas horas para guias congeladas. No modo de diagnóstico com `abrir_interface.bat`, encerre pelo terminal com **Ctrl+C**.
 
-Se aparecer **Conexão interrompida**, tente calcular de novo. Quando o servidor responder, o aviso desaparece e a aba volta a manter a sessão aberta. A calculadora também tenta se reconectar sozinha a cada 30 segundos, até três vezes. Se o aviso persistir, abra a calculadora pelo atalho.
+Se aparecer **Conexão interrompida**, a calculadora tenta se reconectar em dois segundos e faz mais duas tentativas com intervalos de 30 segundos. Você também pode tentar calcular de novo. Quando a conexão voltar, o aviso desaparece. Se ele persistir, abra a calculadora pelo atalho.
 
 Para fazer uma cópia de segurança, feche a calculadora. Cole `%LOCALAPPDATA%\MetodosNumericos` na barra de endereços do Explorador de Arquivos e copie o arquivo `exercicios.sqlite3` para um local seguro.
 
@@ -41,7 +41,9 @@ Em Adams–Bashforth, os valores iniciais `w₁`, `w₂` e `w₃` podem vir do R
 
 Um resíduo numérico zero indica que o computador obteve zero ao avaliar a função. Arredondamentos também podem produzir esse resultado. Na exportação, a calculadora só declara uma raiz exata quando consegue verificar a igualdade com o número impresso. Por exemplo, a representação decimal de um terço recebe o sinal ≈.
 
-Na bisseção, a calculadora confere os sinais de polinômios em uma segunda avaliação com até 80 algarismos decimais. Essa verificação aceita somas, subtrações, multiplicações e potências inteiras de 0 a 32. Se a expressão exigir outras operações ou a conferência perder precisão, vale a avaliação numérica habitual.
+Na bisseção e em Newton, a calculadora confere os sinais usando frações para evitar erros de arredondamento. Isso vale para expressões com números, a variável x, as quatro operações e potências inteiras de 0 a 32. Funções como seno e cosseno continuam usando a avaliação numérica habitual.
+
+Se um decimal perder algarismos na leitura, a calculadora avisa antes de resolver. Para preservar o valor, escreva uma fração. Por exemplo, use `1 + 1/10^16` para informar `1.0000000000000001`. Se a conferência ultrapassar o limite de 4096 bits por numerador ou denominador, simplifique a expressão.
 
 ## Executar a partir do código-fonte
 
@@ -81,7 +83,7 @@ node --test tests/test_quadro_adams.cjs tests/test_latex_web.cjs tests/test_expo
 
 Os testes de exportação usam `py -3` no Windows e `python3` nos demais sistemas. Se necessário, defina `METODOS_TEST_PYTHON` com o caminho do executável do Python. Para inspecionar os documentos gerados, defina `LATEX_TEST_OUTPUT` com o caminho de uma pasta vazia antes de executar os testes. O arquivo `precisao.tex` contém a bisseção de `x^2-2` com tolerância de 10⁻⁶. Ao compilar, confira se as avaliações da iteração 19 e a tabela cabem nas margens do A4.
 
-Para verificar as margens automaticamente, defina também `LATEX_TEST_COMPILE=1` e repita os testes JavaScript. Esse teste opcional usa o Tectonic com os pacotes e fontes já presentes no cache. Ele compila sete documentos, incluindo uma raiz negativa, valores muito pequenos e um caso de cancelamento numérico.
+Para verificar as margens automaticamente, defina também `LATEX_TEST_COMPILE=1` e repita os testes JavaScript. Esse teste opcional usa o Tectonic com os pacotes e fontes já presentes no cache. Ele compila dez documentos, incluindo intervalos estreitos na bisseção, uma derivada longa de Newton e um passo pequeno de Euler.
 
 ### Gerar o ZIP portátil para distribuição
 

@@ -6,7 +6,7 @@ import unittest
 from contextlib import closing
 from http.client import HTTPConnection
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 from time import monotonic, sleep
 from unittest.mock import patch
 
@@ -288,13 +288,90 @@ class TestInterfaceDesktop(ServidorDeTeste):
         with patch("desktop.monotonic", return_value=monotonic() + 7):
             self.assertTrue(abas.ativas())
 
+    def _usar_encerramento_automatico(self):
+        from desktop import Abas
+        servidor = self.servidor
+        servidor.shutdown()
+        servidor.abas = Abas()
+        servidor.timeout = 0.1
+        parar = Event()
+
+        def atender():
+            while not parar.is_set() and servidor.abas.ativas():
+                servidor.handle_request()
+            servidor.server_close()
+
+        thread = Thread(target=atender, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(parar.set)
+        return thread
+
+    def test_ultima_aba_recupera_registro_antes_do_encerramento(self):
+        thread = self._usar_encerramento_automatico()
+        primeira = self.pagina
+        primeira.goto(self.url)
+        expect(primeira.locator("#abrir-exemplo")).to_be_visible()
+        segunda = self.navegador.new_page(reduced_motion="reduce")
+        self.addCleanup(segunda.close)
+        segunda.route("**/api/aba", lambda rota: rota.abort("connectionrefused"), times=3)
+        segunda.goto(self.url)
+        aviso = segunda.locator("#aviso-sessao")
+        expect(aviso).to_be_visible(timeout=6000)
+        primeira.close()
+        segunda.wait_for_timeout(6800)
+        self.assertTrue(thread.is_alive())
+        expect(aviso).to_be_hidden()
+        self.assertEqual(len(self.servidor.abas.prazos), 1)
+        segunda.click("#abrir-exemplo")
+        expect(segunda.locator("#resultado")).to_be_visible()
+        segunda.close()
+        thread.join(8)
+        self.assertFalse(thread.is_alive())
+
+    def test_retomada_preserva_registro_ate_confirmacao_apos_tres_falhas(self):
+        thread = self._usar_encerramento_automatico()
+        pagina = self.pagina
+        pagina.goto(self.url)
+        expect(pagina.locator("#abrir-exemplo")).to_be_visible()
+        with pagina.expect_response(lambda r: r.url.endswith("/api/aba") and
+                                    r.request.post_data_json.get("congelada")):
+            pagina.evaluate("document.dispatchEvent(new Event('freeze'))")
+        abas = self.servidor.abas
+        registros = set(abas.congeladas)
+        self.assertEqual(len(registros), 1)
+        falhas = []
+
+        def interromper_registro(rota):
+            if rota.request.post_data_json["aberta"] and len(falhas) < 3:
+                falhas.append(rota.request)
+                rota.abort("connectionrefused")
+            else:
+                rota.continue_()
+
+        pagina.route("**/api/aba", interromper_registro)
+        pagina.evaluate("document.dispatchEvent(new Event('resume'))")
+        aviso = pagina.locator("#aviso-sessao")
+        expect(aviso).to_be_visible(timeout=6000)
+        self.assertEqual(set(abas.prazos), registros)
+        expect(aviso).to_be_hidden(timeout=4500)
+        self.assertFalse(abas.congeladas)
+        pagina.wait_for_timeout(3000)
+        self.assertTrue(thread.is_alive())
+        self.assertEqual(len(abas.prazos), 1)
+        pagina.click("#abrir-exemplo")
+        expect(pagina.locator("#resultado")).to_be_visible()
+
     def test_reconecta_sem_interacao_apos_pausa_de_trinta_segundos(self):
         pagina = self.pagina
         pagina.clock.install()
-        pagina.route("**/api/aba", lambda rota: rota.abort("connectionrefused"), times=3)
+        pagina.route("**/api/aba", lambda rota: rota.abort("connectionrefused"), times=4)
         pagina.goto(self.url)
         aviso = pagina.locator("#aviso-sessao")
         expect(aviso).to_be_visible(timeout=6000)
+        with pagina.expect_event("requestfailed", predicate=lambda r: r.url.endswith("/api/aba")):
+            pagina.clock.fast_forward(3000)
+        pagina.wait_for_timeout(100)
         with pagina.expect_response("**/api/aba"):
             pagina.clock.fast_forward(30000)
         expect(aviso).to_be_hidden()
@@ -312,11 +389,10 @@ class TestInterfaceDesktop(ServidorDeTeste):
         pagina.goto(self.url)
         expect(pagina.locator("#aviso-sessao")).to_contain_text("atalho", timeout=6000)
         expect(pagina.locator("#aviso-sessao")).to_be_visible(timeout=6000)
-        pagina.wait_for_timeout(1300)
         self.assertEqual(len(pedidos), 3)
-        for _ in range(3):
+        for intervalo in (2500, 30000, 30000):
             with pagina.expect_event("requestfailed", predicate=lambda r: r.url.endswith("/api/aba")):
-                pagina.clock.fast_forward(30000)
+                pagina.clock.fast_forward(intervalo)
             pagina.wait_for_timeout(100)
         pagina.clock.fast_forward(60000)
         self.assertEqual(len(pedidos), 6)

@@ -83,6 +83,8 @@ class Abas:
                     raise ValueError("Feche algumas abas da calculadora.")
                 if congelada:
                     self.congeladas.add(aba)
+                elif dados.get("retomada") is True:
+                    self.congeladas.discard(aba)
                 self.prazos[aba] = agora + (PRAZO_CONGELADA if aba in self.congeladas else PRAZO_ABA)
                 self.aguardar_ate = agora
             else:

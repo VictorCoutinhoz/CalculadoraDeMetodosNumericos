@@ -57,13 +57,14 @@ function trackTab() {
   const {signal} = controller;
   let timer;
   let falhas = 0;
-  const notify = (aberta, congelada = false) => {
-    // Na recuperação, confirme o registro antes de voltar à espera de 55 s.
-    const acompanhar = aberta && !congelada && falhas < 3;
+  let geracao = 0;
+  let retomando = false;
+  let espera;
+  const notify = (aberta, congelada = false, acompanhar = false) => {
     return fetchApi("/api/aba", {
       method: "POST", keepalive: !aberta || congelada, signal: aberta && !congelada ? signal : undefined,
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({aba, aberta, acompanhar, congelada}),
+      body: JSON.stringify({aba, aberta, acompanhar, congelada, retomada: aberta && retomando}),
     });
   };
   const limpar = () => {
@@ -75,16 +76,22 @@ function trackTab() {
   const refresh = async () => {
     clearTimeout(timer);
     retryTracking = null;
+    const atual = geracao;
+    // Na retomada, confirme o mesmo registro sem derrubar a espera de 55 s.
+    const acompanhar = !retomando && falhas < 3;
+    if (acompanhar && !espera) espera = notify(true, false, true);
+    const pedido = acompanhar ? espera : notify(true);
     let delay = 15000;
     try {
-      const {automatico, renovar} = await notify(true);
-      if (signal.aborted) return;
+      const {automatico, renovar} = await pedido;
+      if (signal.aborted || atual !== geracao) return;
       aviso.hidden = true;
       if (!automatico) return limpar();
-      if (renovar || falhas >= 3) delay = 0;
+      if (renovar || !acompanhar) delay = 0;
+      retomando = false;
       falhas = 0;
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted || atual !== geracao) return;
       if (error.status === 401 || error.status === 403) {
         limpar();
         aviso.hidden = false;
@@ -94,13 +101,15 @@ function trackTab() {
       if (falhas >= 3) {
         aviso.hidden = false;
         retryTracking = refresh;
-        // Tente novamente durante a validade da aba. Depois disso, uma
-        // requisição autenticada ainda pode reativá-la se outra aba ficou aberta.
+        // A última aba tem seis segundos para se registrar. Tente uma vez
+        // dentro desse prazo antes de espaçar as tentativas restantes.
         if (falhas >= 6) return;
-        delay = 30000;
+        delay = falhas === 3 ? 2000 : 30000;
       } else {
         delay = 1000 * falhas;
       }
+    } finally {
+      if (espera === pedido) espera = null;
     }
     if (!signal.aborted) timer = setTimeout(refresh, delay);
   };
@@ -109,11 +118,18 @@ function trackTab() {
     notify(false).catch(() => {});
   };
   document.addEventListener("freeze", () => {
+    geracao++;
+    retomando = false;
     clearTimeout(timer);
     retryTracking = null;
     notify(true, true).catch(() => {});
   }, {signal});
-  document.addEventListener("resume", trackTab, {signal});
+  document.addEventListener("resume", () => {
+    geracao++;
+    falhas = 0;
+    retomando = true;
+    refresh();
+  }, {signal});
   refresh();
 }
 window.addEventListener("pageshow", trackTab);
