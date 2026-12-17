@@ -48,8 +48,8 @@ function numeroParaExportar(valor) {
     : Number(valor.toPrecision(11)).toString();
 }
 
-function valorEmLatex(valor) {
-  return numeroEmLatex(numeroParaExportar(valor));
+function valorEmLatex(valor, precisao = 0) {
+  return numeroEmLatex(precisao ? numeroDaTabela(valor, precisao) : numeroParaExportar(valor));
 }
 
 function numeroDaTabela(valor, precisao = 0) {
@@ -79,8 +79,8 @@ function celulaEmLatex(valor, precisao) {
   return "\\(" + numeroEmLatex(numeroDaTabela(valor, precisao)) + "\\)";
 }
 
-function intervaloEmLatex(a, b) {
-  return "[" + valorEmLatex(a) + ";\\," + valorEmLatex(b) + "]";
+function intervaloEmLatex(a, b, precisao) {
+  return "[" + valorEmLatex(a, precisao) + ";\\," + valorEmLatex(b, precisao) + "]";
 }
 
 function grupoQuadroLatex(no, semParenteses = false) {
@@ -309,14 +309,22 @@ function referenciaEmLatex(exercicio, incluirItem) {
   return referencia.join(", ");
 }
 
-function valoresUsadosEmLatex(resultado, dados, chave) {
+function formulaQuebravel(texto) {
+  const formula = expressaoEmLatex(texto);
+  if (formula.length < 100) return formula;
+  // Pares dimensionados por \left e \right impedem quebras internas no TeX.
+  return formula.replaceAll("\\left(", "(").replaceAll("\\right)", ")")
+    .replace(/ (\\cdot|[+-]) /g, " $1\\allowbreak ");
+}
+
+function valoresUsadosEmLatex(resultado, dados, chave, precisao) {
   const detalhes = resultado.detalhes ?? {};
   const expressoes = resultado.quadro?.expressoes ?? String(resultado.expressao ?? dados.funcao ?? "").split(/\r?\n/);
   const funcao = chave === "sistemas"
     ? expressoes.map((texto, i) => "\\(f_{" + (i + 1) + "} = " + expressaoEmLatex(texto) + "\\)").join("\\par\n    ")
     : "\\(" + (chave === "bissecao" || chave === "newton" ? "f(x) = " : "f(t,y) = ") + expressaoEmLatex(expressoes[0]) + "\\)";
   const campos = [[chave === "sistemas" ? "Funções" : "Função", funcao]];
-  if (chave === "newton" && expressoes[1]) campos.push(["Derivada", "\\(f'(x) = " + expressaoEmLatex(expressoes[1]) + "\\)"]);
+  if (chave === "newton" && expressoes[1]) campos.push(["Derivada", "\\(f'(x) = " + formulaQuebravel(expressoes[1]) + "\\)"]);
   const campo = (titulo, valor) => {
     if (valor === undefined || valor === null || valor === "") return;
     const itens = Array.isArray(valor) ? valor : [valor];
@@ -329,7 +337,7 @@ function valoresUsadosEmLatex(resultado, dados, chave) {
   const lista = (texto) => typeof texto === "string" ? texto.split(texto.includes(";") ? ";" : ",") : texto;
   if (chave === "newton") campo("Aproximação inicial", resultado.linhas[0]?.[1] ?? resultado.resultado[0]);
   if (chave !== "newton" && detalhes.intervalo?.length === 2) {
-    campos.push(["Intervalo", "\\(" + intervaloEmLatex(...detalhes.intervalo) + "\\)"]);
+    campos.push(["Intervalo", "\\(" + intervaloEmLatex(...detalhes.intervalo, precisao) + "\\)"]);
   } else if (chave !== "newton") {
     campo("Limite inferior", detalhes.intervalo?.[0] ?? dados.a);
     campo("Limite superior", detalhes.intervalo?.[1] ?? dados.b);
@@ -432,26 +440,27 @@ function avaliacaoExataLatex(expressao, argumento, resultado) {
   }
 }
 
-function iteracaoBissecaoLatex(resultado, indice) {
+function iteracaoBissecaoLatex(resultado, indice, precisao) {
   const [i, a, b, p, fp] = resultado.linhas[indice];
   const fa = resultado.quadro.etapas?.[indice]?.[0];
   const proxima = resultado.linhas[indice + 1];
   const ponto = "p_{" + i + "}";
-  const soma = valorEmLatex(a) + (b < 0 ? " - " : " + ") + valorEmLatex(Math.abs(b));
+  const numero = x => valorEmLatex(x, precisao);
+  const soma = numero(a) + (b < 0 ? " - " : " + ") + numero(Math.abs(b));
   const sinal = mediaExataLatex(resultado.linhas[indice]) ? "=" : "\\approx";
   const linhas = [
     "\\begin{align*}",
-    "  " + ponto + " &" + sinal + " \\frac{" + soma + "}{2} " + sinal + " " + valorEmLatex(p),
+    "  " + ponto + " &" + sinal + " \\frac{" + soma + "}{2} " + sinal + " " + numero(p),
     "\\end{align*}",
   ];
   // A expressão completa está nos dados. Evite repeti-la se ocupar mais de uma linha.
-  const valor = numeroParaExportar(p);
+  const valor = precisao ? numeroDaTabela(p, precisao) : numeroParaExportar(p);
   const expressao = resultado.quadro.expressoes[0];
   const substituicao = expressao.replace(/\bx\b/g, p < 0 ? "(" + valor + ")" : valor);
   const avaliar = (x, fx) => (avaliacaoExataLatex(expressao, x, fx) ? " = " : " \\approx ") + valorEmLatex(fx);
   const avaliacoes = [];
-  if (fa != null) avaliacoes.push("f(" + valorEmLatex(a) + ")" + avaliar(a, fa));
-  avaliacoes.push("f(" + valorEmLatex(p) + ")" + (substituicao.length <= 26 ? " = " + expressaoEmLatex(substituicao) : "") +
+  if (fa != null) avaliacoes.push("f(" + numero(a) + ")" + avaliar(a, fa));
+  avaliacoes.push("f(" + numero(p) + ")" + (substituicao.length <= 26 ? " = " + expressaoEmLatex(substituicao) : "") +
     avaliar(p, fp));
   // O LaTeX pode quebrar no espaço entre as avaliações, mantendo cada conta inteira.
   linhas.push("\\begingroup\\raggedright",
@@ -460,7 +469,7 @@ function iteracaoBissecaoLatex(resultado, indice) {
   if (proxima) {
     const sinais = proxima[1] === a ? "sinais opostos" : "o mesmo sinal";
     linhas.push("\\(f(a)\\) e \\(f(" + ponto + ")\\) têm " + sinais +
-      ". O próximo intervalo é \\(" + intervaloEmLatex(proxima[1], proxima[2]) + "\\).\\par");
+      ". O próximo intervalo é \\(" + intervaloEmLatex(proxima[1], proxima[2], precisao) + "\\).\\par");
   }
   linhas.push("\\endgroup");
   return linhas;
@@ -584,7 +593,7 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
     if (variacao) partes.push("\\textbf{Variação do exercício.} Os dados utilizados constam na seção seguinte.\\par", "");
   }
   partes.push("% Dados usados no cálculo", "\\section*{Dados do cálculo}", "");
-  partes.push("\\begingroup\\raggedright", ...valoresUsadosEmLatex(resultado, dados, chave), "\\endgroup");
+  partes.push("\\begingroup\\raggedright", ...valoresUsadosEmLatex(resultado, dados, chave, precisao), "\\endgroup");
   const versao = resultado.versao ?? dados.versao;
   if (versao) partes.push("\\textbf{Versão da calculadora} " + escaparTextoLatex(versao) + "\\par");
   partes.push("");
@@ -607,7 +616,7 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
         if (componente === 0) partes.push("\\subsection*{" + escaparTextoLatex(rotulo) + "}", "");
         if (sistema) partes.push("\\textbf{Componente \\(y_{" + (componente + 1) + "}\\)}");
         if (chave === "bissecao" && indice >= 0) {
-          partes.push(...iteracaoBissecaoLatex(quadro, indice), "");
+          partes.push(...iteracaoBissecaoLatex(quadro, indice, precisao), "");
         } else {
           const linhasDoPasso = linhasDoQuadro(quadro, indice, componente, numeroParaExportar,
             {reutilizarEtapas: true, raizExata});
@@ -624,10 +633,10 @@ async function gerarLatex({resultado, dados = {}, exercicio, variacao, modo = "a
   const resultados = resultado.resultado.map((valor, i) => {
     const rotulo = resultado.rotulos?.[i] ?? (raiz ? "Raiz" : sistema ? "y" + (i + 1) : "y");
     if (chave === "bissecao" && linhas.length && mediaExataLatex(linhas.at(-1))) {
-      return (raizExata ? "x = " : "x \\approx ") + expressaoEmLatex(rotulo) + " = " + valorEmLatex(valor);
+      return (raizExata ? "x = " : "x \\approx ") + expressaoEmLatex(rotulo) + " = " + valorEmLatex(valor, precisao);
     }
     const igualdade = raizExata ? " = " : "\\approx ";
-    return expressaoEmLatex(rotulo) + igualdade + numeroEmLatex(numeroParaExportar(valor));
+    return expressaoEmLatex(rotulo) + igualdade + valorEmLatex(valor, precisao);
   });
   if (resultados.length === 1) partes.push("{\\large\\color{AzulCalculo}\\(" + resultados[0] + "\\)}");
   else partes.push("{\\color{AzulCalculo}", resultados.map(valor => "\\(" + valor + "\\)").join("\\qquad\n"), "\\par}");

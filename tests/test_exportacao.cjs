@@ -11,6 +11,9 @@ const projeto = path.resolve(__dirname, "..");
 const windowsLauncher = process.platform === "win32" && !process.env.METODOS_TEST_PYTHON;
 const python = process.env.METODOS_TEST_PYTHON || (windowsLauncher ? "py" : "python3");
 const casos = {
+  micro: {metodo: "bissecao", funcao: "x-0.0000000123456789",
+    a: "0.000000012345678", b: "0.00000001234568", tolerancia: "1e-16"},
+  composta: {metodo: "newton", funcao: "x^3+sin(2*x^2)*cos(2*x^2)*exp(2*x^2)-1", p0: "0.5"},
   estreito: {metodo: "bissecao", funcao: "x-0.000123456789",
     a: "0.00012345678", b: "0.0001234568", tolerancia: "1e-12"},
   derivadaLonga: {metodo: "newton", funcao: "x^3-cos(x)+x*sin(x)",
@@ -198,12 +201,32 @@ test("o resultado de Euler identifica o instante final da tabela", async () => {
   assert.match(resultado, /y.*1\{,\}000001.*\\approx/);
 });
 
+test("intervalo, etapas e resumo preservam a precisão da tabela", async () => {
+  const doc = await exportar("micro");
+  const [dados, passos] = doc.split("\\section*{Resolução}");
+  assert.ok(dados.includes("1{,}2345678\\cdot 10^{-8}"));
+  const [contas, resumo] = passos.split("\\section*{Resultado}");
+  const tabela = resumo.split("\\section*{Tabela}")[1];
+  for (const linha of resultados.micro.linhas) {
+    const p = navegador.numeroEmLatex(navegador.numeroDaTabela(linha[3], 11));
+    assert.ok(contas.includes(p) && tabela.includes(p));
+  }
+  assert.ok(resumo.split("% Tabela")[0].includes("1{,}2345678938\\cdot 10^{-8}"));
+});
+
+test("a derivada composta permite quebras dentro dos produtos", async () => {
+  const dados = (await exportar("composta")).split("\\section*{Resolução}")[0];
+  const derivada = dados.split("\\textbf{Derivada}")[1].split("\\par")[0];
+  assert.match(derivada, /\\cos/);
+  assert.match(derivada, /\\allowbreak/);
+});
+
 if (process.env.LATEX_TEST_COMPILE === "1") {
   test("os casos personalizados cabem no A4 ao compilar com Tectonic", async () => {
     const pasta = process.env.LATEX_TEST_OUTPUT;
     assert.ok(pasta, "Defina LATEX_TEST_OUTPUT para guardar os arquivos compilados.");
     for (const caso of ["precisao", "negativo", "radical", "pequeno", "menor", "cancelamento", "terco",
-                        "derivadaLonga", "estreito", "tempoFinal"]) {
+                        "derivadaLonga", "estreito", "tempoFinal", "micro", "composta"]) {
       guardar(caso, await exportar(caso));
       const compilacao = spawnSync("tectonic", ["--only-cached", "--keep-logs", caso + ".tex"],
         {cwd: pasta, encoding: "utf8", timeout: 30000});
