@@ -6,6 +6,25 @@ from expressoes.funcoes import analisar, ler_funcao, ler_valor
 
 
 class LimitesDeCalculoTest(unittest.TestCase):
+    def test_bissecao_confere_o_sinal_apesar_do_cancelamento(self):
+        dados = {"metodo": "bissecao", "a": "0", "b": "2.000004", "tolerancia": "10^-6",
+                 "funcao": "x^3-3*x^2+3*x-1", "quadro": True}
+        resposta = calcular(dados)
+        self.assertAlmostEqual(resposta["linhas"][0][4], 8e-18, delta=1e-26)
+        self.assertLess(abs(resposta["resultado"][0] - 1), 1e-6)
+        self.assertLess(resposta["linhas"][-1][-1], 1e-6)
+        self.assertEqual(resposta["estado"], "convergiu")
+        for _, _, _, p, fp, _ in resposta["linhas"]:
+            self.assertEqual(fp > 0, p > 1)
+
+    def test_conferencia_decimal_respeita_orcamento_e_dominio(self):
+        dados = {"metodo": "bissecao", "a": "0", "b": "2", "limite": 5000}
+        with self.assertRaisesRegex(ValueError, "limite de trabalho"):
+            calcular(dict(dados, funcao=" + ".join(["x^2"] * 5) + "-1"))
+        with self.assertRaisesRegex(ValueError, "precisão disponível"):
+            calcular(dict(dados, funcao="x^3", a="1e-120"))
+        self.assertEqual(calcular(dict(dados, funcao="x^2-1"))["resultado"], [1.0])
+
     def test_recusa_potencia_inteira_acima_do_limite(self):
         with self.assertRaisesRegex(ValueError, "inteiro.*limite"):
             ler_valor("2^4100 / 2^4100")

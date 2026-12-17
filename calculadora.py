@@ -340,7 +340,7 @@ def _processar(dados, *, validar_apenas):
     resposta = {"metodo": nome, "detalhes": detalhes, "linhas": historico}
 
     if chave in ("bissecao", "newton"):
-        funcao = ler_funcao(expressao)
+        funcao = ler_funcao(expressao, conferir_sinal=chave == "bissecao")
         criterio = dados.get("criterio", "tolerancia")
         if criterio not in ("tolerancia", "iteracoes"):
             raise ValueError("Selecione um critério de parada válido.")

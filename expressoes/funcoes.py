@@ -2,6 +2,7 @@ import ast
 import math
 import operator
 import re
+from decimal import Decimal, DecimalException, Inexact, localcontext
 
 
 TIPOS = (ast.BinOp, ast.UnaryOp, ast.Call, ast.Name, ast.Constant, ast.Load,
@@ -141,9 +142,53 @@ def _compilar(no, indices):
     return lambda valores: _limitar_inteiro(operacao(esquerda(valores), direita(valores)))
 
 
-def ler_funcao(expressao, variaveis=("x",)):
+def _polinomio_decimal(no, x):
+    """Avalia a árvore já validada, sem arredondar os termos antes da subtração."""
+    if isinstance(no, ast.Name):
+        return x
+    if isinstance(no, ast.Constant):
+        return Decimal(str(no.value))
+    if isinstance(no, ast.UnaryOp):
+        valor = _polinomio_decimal(no.operand, x)
+        return -valor if isinstance(no.op, ast.USub) else valor
+    a = _polinomio_decimal(no.left, x)
+    b = _polinomio_decimal(no.right, x)
+    return a ** b if isinstance(no.op, ast.Pow) else OPERACOES[type(no.op)](a, b)
+
+
+def _permite_conferencia(raiz):
+    # A conferência só admite polinômios em x com potências inteiras pequenas.
+    for no in ast.walk(raiz):
+        if isinstance(no, (ast.Call, ast.Div)) or (isinstance(no, ast.Name) and no.id != "x"):
+            return False
+        if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Pow):
+            if not (isinstance(no.right, ast.Constant) and type(no.right.value) is int
+                    and 0 <= no.right.value <= 32):
+                return False
+    return True
+
+
+def _conferir_polinomio(raiz, x, resultado):
+    # Na bisseção um sinal incorreto descarta a metade que contém a raiz.
+    # Só substitua a avaliação usual se a conferência não arredondou.
+    with localcontext() as contexto:
+        contexto.prec = 80
+        contexto.traps[Inexact] = True
+        try:
+            exato = _polinomio_decimal(raiz, Decimal(str(x)))
+        except DecimalException:
+            return resultado
+    revisado = float(exato)
+    if not math.isfinite(revisado) or (exato and revisado == 0):
+        raise LimiteExpressao("O valor do polinômio excede a precisão disponível.")
+    # Preserve os resultados anteriores quando coincidem na precisão exibida.
+    return resultado if math.isclose(resultado, revisado, rel_tol=1e-11) else revisado
+
+
+def ler_funcao(expressao, variaveis=("x",), *, conferir_sinal=False):
     raiz = analisar(expressao, variaveis)
     avaliar = _compilar(raiz, {nome: indice for indice, nome in enumerate(variaveis)})
+    conferir = conferir_sinal and variaveis == ("x",) and _permite_conferencia(raiz)
 
     def funcao(*valores):
         if len(valores) != len(variaveis):
@@ -156,7 +201,7 @@ def ler_funcao(expressao, variaveis=("x",)):
             resultado = avaliar(valores)
             if not isinstance(resultado, (int, float)) or not math.isfinite(resultado):
                 raise ValueError("A função deve produzir um número real finito.")
-            return resultado
+            return _conferir_polinomio(raiz, valores[0], resultado) if conferir else resultado
         except LimiteExpressao:
             raise
         except (ArithmeticError, TypeError, ValueError) as erro:
@@ -165,6 +210,8 @@ def ler_funcao(expressao, variaveis=("x",)):
     # Cada chamada percorre a árvore e confere seus argumentos. Funções e potências custam mais.
     funcao.custo = len(variaveis) + sum(8 if isinstance(no, (ast.Call, ast.Pow)) else 1
                                         for no in ast.walk(raiz))
+    if conferir:
+        funcao.custo *= 2  # Duas avaliações da árvore por ponto.
     return funcao
 
 
