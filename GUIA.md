@@ -1,6 +1,12 @@
 # Guia da calculadora
 
-[Voltar às instruções de abertura](README.md)
+## Primeira instalação
+
+[![Baixar a calculadora para Windows 10 ou 11 de 64 bits (ZIP)](docs/baixar-windows.svg)](https://github.com/VictorCoutinhoz/CalculadoraDeMetodosNumericos/releases/latest/download/Metodos-Numericos-Windows-x64.zip)
+
+[Baixe o ZIP](https://github.com/VictorCoutinhoz/CalculadoraDeMetodosNumericos/releases/latest/download/Metodos-Numericos-Windows-x64.zip), clique com o botão direito nele e escolha **Extrair tudo**. Na pasta **Metodos Numericos**, abra **Abrir Calculadora.bat** com dois cliques. Nas próximas vezes, use o atalho **Métodos Numéricos** na Área de Trabalho.
+
+[Ver o passo a passo e as dúvidas rápidas](README.md#instalação-no-windows)
 
 ## Guardar e compartilhar seus cálculos
 
