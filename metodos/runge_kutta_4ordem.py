@@ -1,7 +1,7 @@
 from math import isfinite
 
 
-def runge_kutta_4ordem(funcao, a, b, alfa, n, historico=None, *, quadro=None):
+def runge_kutta_4ordem(funcao, a, b, alfa, n, historico=None, *, quadro=None, passo=None):
     # A inclinação pode mudar durante o passo. Por isso faço quatro contas antes de atualizar y.
     # a e b são o início e o fim do intervalo. alfa é o valor de y que o exercício dá em a.
     # Na conferência abaixo, valor passa por cada um desses três números.
@@ -11,7 +11,7 @@ def runge_kutta_4ordem(funcao, a, b, alfa, n, historico=None, *, quadro=None):
         raise ValueError("N deve ser um inteiro positivo.")
 
     # n diz quantos passos vou dar. h é quanto avanço no intervalo a cada passo. (Passo 1)
-    h = (b - a) / n
+    h = (b - a) / n if passo is None else passo
     if not isfinite(h) or h <= 0:
         raise ValueError("Não foi possível calcular um passo finito e positivo.")
 

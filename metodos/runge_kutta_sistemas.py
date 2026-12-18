@@ -1,7 +1,7 @@
 from math import isfinite
 
 
-def runge_kutta_sistemas(funcoes, a, b, alfa, n, historico=None, *, quadro=None):
+def runge_kutta_sistemas(funcoes, a, b, alfa, n, historico=None, *, quadro=None, passo=None):
     # Em funcoes recebo uma função para cada equação. m é a quantidade de equações.
     m = len(funcoes)
     # alfa traz os valores de partida na mesma ordem das equações: primeiro y1, depois y2, e assim por diante.
@@ -14,7 +14,7 @@ def runge_kutta_sistemas(funcoes, a, b, alfa, n, historico=None, *, quadro=None)
         raise ValueError("N deve ser um inteiro positivo.")
 
     # Vou de a até b em n passos. h diz quanto avanço em cada passo.
-    h = (b - a) / n
+    h = (b - a) / n if passo is None else passo
     if not isfinite(h) or h <= 0:
         raise ValueError("Não foi possível calcular um passo finito e positivo.")
     # t é o ponto onde estou. Em w guardo os valores de y nesse ponto, um por equação.

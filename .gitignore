@@ -63,6 +63,7 @@ metodos-numericos-*.tex
 .DS_Store
 Thumbs.db
 desktop.ini
+/Métodos Numéricos.lnk
 
 .docs
 docs/

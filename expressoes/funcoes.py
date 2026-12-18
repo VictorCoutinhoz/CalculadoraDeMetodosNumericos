@@ -2,6 +2,8 @@ import ast
 import math
 import operator
 import re
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 
 
 TIPOS = (ast.BinOp, ast.UnaryOp, ast.Call, ast.Name, ast.Constant, ast.Load,
@@ -105,6 +107,16 @@ def analisar(expressao, variaveis=("x",)):
                 _limitar_inteiro(no.value)
             elif type(no.value) is not float or not math.isfinite(no.value):
                 raise ValueError("Use apenas números finitos.")
+            else:
+                # O AST já converteu o literal em float. Confira o texto original
+                # antes que a forma canônica apague um algarismo significativo.
+                try:
+                    original = Decimal(ast.get_source_segment(expressao, no))
+                except InvalidOperation:
+                    raise LimiteExpressao("O número excede a precisão disponível.") from None
+                if original != Decimal(str(no.value)):
+                    raise LimiteExpressao("Um decimal perde precisão ao ser lido. "
+                                          "Use menos algarismos ou escreva uma fração.")
         if isinstance(no, ast.Name):
             if no.id not in nomes_validos:
                 raise ValueError(f"Nome não permitido: {no.id}.")
@@ -141,14 +153,97 @@ def _compilar(no, indices):
     return lambda valores: _limitar_inteiro(operacao(esquerda(valores), direita(valores)))
 
 
-def ler_funcao(expressao, variaveis=("x",)):
+def _expoente_inteiro(no):
+    sinal = 1
+    if isinstance(no, ast.UnaryOp):
+        sinal = -1 if isinstance(no.op, ast.USub) else 1
+        no = no.operand
+    if isinstance(no, ast.Constant) and abs(no.value) <= 32 and int(no.value) == no.value:
+        return sinal * int(no.value)
+    return None
+
+
+# Apenas identidades conhecidas, sem converter uma aproximação de seno em fração.
+_IDENTIDADES = {("sin", 0): 0, ("tan", 0): 0, ("cos", 0): 1, ("exp", 0): 1,
+                ("sqrt", 0): 0, ("sqrt", 1): 1, ("log", 1): 0}
+
+
+def _racional(no, x):
+    """Avalia a árvore validada sem arredondar produtos, divisões ou diferenças."""
+    if isinstance(no, ast.Name):
+        return x
+    if isinstance(no, ast.Constant):
+        return Fraction(str(no.value))
+    if isinstance(no, ast.Call):
+        return Fraction(_IDENTIDADES[no.func.id, no.args[0].value])
+    if isinstance(no, ast.UnaryOp):
+        valor = _racional(no.operand, x)
+        return -valor if isinstance(no.op, ast.USub) else valor
+    a = _racional(no.left, x)
+    if isinstance(no.op, ast.Pow):
+        n = _expoente_inteiro(no.right)
+        if n < 0:
+            a, n = 1 / a, -n
+        return Fraction(_potencia(a.numerator, n), _potencia(a.denominator, n))
+    b = _racional(no.right, x)
+    valor = OPERACOES[type(no.op)](a, b)
+    _limitar_inteiro(valor.numerator)
+    _limitar_inteiro(valor.denominator)
+    return valor
+
+
+def _permite_conferencia(raiz):
+    # A conferência aceita operações racionais em x e potências inteiras pequenas.
+    for no in ast.walk(raiz):
+        if isinstance(no, ast.Call):
+            arg = no.args[0]
+            if not isinstance(arg, ast.Constant) or (no.func.id, arg.value) not in _IDENTIDADES:
+                return False
+        if isinstance(no, ast.Name) and no.id in CONSTANTES:
+            return False
+        if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Pow):
+            if _expoente_inteiro(no.right) is None:
+                return False
+    return True
+
+
+def _converter_racional(exato):
+    try:
+        revisado = float(exato)
+    except OverflowError:
+        raise LimiteExpressao("O valor excede a precisão disponível.") from None
+    if not math.isfinite(revisado) or (exato and revisado == 0):
+        raise LimiteExpressao("O valor excede a precisão disponível.")
+    return revisado
+
+
+def ler_ponto(expressao):
+    """Usa a mesma aritmética da função nos extremos e no chute inicial."""
+    raiz = analisar(expressao, ())
+    if not _permite_conferencia(raiz):
+        return ler_valor(expressao)
+    try:
+        exato = _racional(raiz, None)
+    except ZeroDivisionError:
+        raise ValueError("Não é possível dividir por zero.") from None
+    decimal = _converter_racional(exato)
+    # Conserve frações como 1/3 até testar a raiz. Decimais como 0,3 já
+    # podem seguir pelo caminho usual sem perder informação na reconversão.
+    return decimal if Fraction(str(decimal)) == exato else exato
+
+
+def ler_funcao(expressao, variaveis=("x",), *, conferir_sinal=False):
     raiz = analisar(expressao, variaveis)
     avaliar = _compilar(raiz, {nome: indice for indice, nome in enumerate(variaveis)})
+    conferir = conferir_sinal and variaveis == ("x",) and _permite_conferencia(raiz)
 
     def funcao(*valores):
         if len(valores) != len(variaveis):
             raise ValueError(f"Informe valores para {', '.join(variaveis)}.")
         try:
+            ponto = valores[0] if conferir else None
+            if len(valores) == 1 and isinstance(valores[0], Fraction):
+                valores = (_converter_racional(valores[0]),)
             for valor in valores:
                 if type(valor) not in (int, float):
                     raise TypeError("Use argumentos numéricos.")
@@ -156,6 +251,12 @@ def ler_funcao(expressao, variaveis=("x",)):
             resultado = avaliar(valores)
             if not isinstance(resultado, (int, float)) or not math.isfinite(resultado):
                 raise ValueError("A função deve produzir um número real finito.")
+            if conferir:
+                x = ponto if isinstance(ponto, Fraction) else Fraction(str(ponto))
+                revisado = _converter_racional(_racional(raiz, x))
+                # Não troque os últimos dígitos se as duas avaliações concordam.
+                if not math.isclose(resultado, revisado, rel_tol=1e-11):
+                    return revisado
             return resultado
         except LimiteExpressao:
             raise
@@ -165,6 +266,8 @@ def ler_funcao(expressao, variaveis=("x",)):
     # Cada chamada percorre a árvore e confere seus argumentos. Funções e potências custam mais.
     funcao.custo = len(variaveis) + sum(8 if isinstance(no, (ast.Call, ast.Pow)) else 1
                                         for no in ast.walk(raiz))
+    if conferir:
+        funcao.custo *= 2  # Duas avaliações da árvore por ponto.
     return funcao
 
 

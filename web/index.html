@@ -48,12 +48,13 @@
       </label>
     </div>
 
+    <p id="aviso-sessao" class="error-box" role="alert" hidden>Conexão interrompida. Se o aviso persistir, abra a calculadora novamente pelo atalho ou pelo terminal.</p>
     <div id="calculadora" role="tabpanel" aria-labelledby="aba-calculadora">
-    <label class="compact-method">Método
-      <select id="metodo-compacto"></select>
-    </label>
     <header class="method-header">
       <h1 id="method-title">Método da Bisseção</h1>
+      <label class="compact-method">Método
+        <select id="metodo-compacto"></select>
+      </label>
       <div id="method-rule" class="method-rule" role="math"></div>
     </header>
     <div class="workspace">
@@ -161,12 +162,25 @@
             <button type="button" class="secondary" id="exportar-tex">Exportar LaTeX</button>
           </div>
         </div>
-        <p id="result-guide" class="result-guide"></p>
+        <div id="result-guide" class="result-guide">
+          <p id="result-hint"></p>
+          <section id="exemplo" class="quick-example" hidden>
+            <h3>Experimente um exemplo</h3>
+            <div id="exemplo-enunciado" class="exercise-enunciado"></div>
+            <button id="abrir-exemplo" class="secondary" type="button">Resolver exemplo</button>
+          </section>
+        </div>
         <div id="error-box" role="alert" class="error-box" hidden><strong>Confira os dados</strong><p id="error-message"></p></div>
         <div id="resultado" hidden>
-          <div id="abas-resultado" class="result-tabs" role="tablist" aria-label="Visualização do resultado">
-            <button id="aba-quadro" type="button" role="tab" aria-controls="painel-quadro" aria-selected="true" data-view="quadro">Resolução</button>
-            <button id="aba-tabela" type="button" role="tab" aria-controls="painel-tabela" aria-selected="false" data-view="tabela" tabindex="-1">Tabela</button>
+          <div class="result-toolbar">
+            <div id="abas-resultado" class="result-tabs" role="tablist" aria-label="Visualização do resultado">
+              <button id="aba-quadro" type="button" role="tab" aria-controls="painel-quadro" aria-selected="true" data-view="quadro">Resolução</button>
+              <button id="aba-tabela" type="button" role="tab" aria-controls="painel-tabela" aria-selected="false" data-view="tabela" tabindex="-1">Tabela</button>
+            </div>
+            <button type="button" id="ampliar" class="text-button">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5"/></svg>
+              <span>Ampliar</span>
+            </button>
           </div>
           <div id="painel-quadro" role="tabpanel" aria-labelledby="aba-quadro">
             <section id="calculo-sequencia" class="calculation-sequence" aria-labelledby="calculo-titulo" hidden>
